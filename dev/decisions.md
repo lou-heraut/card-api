@@ -278,6 +278,61 @@ parce qu'un cache de cette nature devient faux le jour où Hub'Eau publie
 enfin la série, et qu'un état explicite au moment de la demande vaut
 mieux qu'une prédiction qui vieillit.
 
+## Le référentiel accompagne le calcul, il ne le conditionne pas (arbitré 2026-12-02)
+
+La règle de la section précédente, « une panne de Hub'Eau reste une
+erreur », vaut pour les CHRONIQUES, et sa raison est la
+reproductibilité : sauter une chronique un jour de panne rendrait un
+résultat plus petit sans que personne le voie.
+
+Le référentiel des stations (`stations_meta` : libellé, position,
+bassin) ne change aucun chiffre du résultat. Le traiter comme une
+chronique faisait l'inverse de ce que la règle protège : le 2026-11-12,
+deux chargements de la page de MAKAHO sur treize ont reçu un 504 pour
+des libellés, sur une tendance déjà calculée
+(`dev/messages/2026-11-12_makaho.md`).
+
+D'où, pour le référentiel, choix de l'utilisateur : **rendre ce qu'on a,
+daté et dit**.
+
+- Il est gardé en cache comme une chronique : mêmes deux dates, même
+  fraîcheur (`max_age`), même pool, même éviction.
+- Quand Hub'Eau ne répond pas, la copie qu'on a est servie même plus
+  vieille que `max_age`, et la réponse dit sa date
+  (`stations_meta_fetched_at`).
+- Sans aucune copie, la réponse part quand même et nomme les stations
+  dont la fiche manque (`stations_meta_missing`), bloc toujours présent
+  pour la raison qui vaut pour `stations_omitted`.
+
+**À ne pas étendre aux chroniques.** Pour elles, une copie plus vieille
+que ce que le client accepte changerait les chiffres sans qu'il l'ait
+voulu. Et l'absence d'une station du référentiel ne se met pas en cache,
+pour la raison de la section précédente : un cache d'absence devient
+faux le jour où Hub'Eau publie la station.
+
+## Le cache et le pool par familles (arbitré 2026-12-02)
+
+Le cache gardait une sorte de donnée source, la chronique, et le
+référentiel en fait une seconde. Plutôt qu'un second pool et un second
+jeu de dates, le cache et le pool travaillent par **famille** : ce qui
+est commun (les deux dates, la fraîcheur, le renouvellement,
+l'éviction) s'écrit une fois, et chaque famille déclare ce qui lui est
+propre (comment la lire chez Hub'Eau, par lots de quelle taille, que
+faire en cas de panne). Choix de l'utilisateur, qui veut un pool unique
+et robuste pour toutes les données du service.
+
+Les séries du second étage ne sont pas une famille de donnée source :
+elles ne se renouvellent pas, leur clé change. Elles partagent
+l'éviction, rien d'autre.
+
+Ce découpage trace une frontière. D'un côté la donnée source :
+`hubeau.py` la lit, `cache.py` la garde et la date, `pool.py`
+l'entretient. De l'autre le calcul : `pipeline.py`, `main.py`. C'est la
+forme que l'audit du 2026-10-11 (section 4) recommande pour un composant
+d'agrégation à part, que card-api lirait comme il lit Hub'Eau. Le sortir
+n'est pas décidé (`ROADMAP.md`, le projet d'agrégation), et la frontière
+garde la porte ouverte sans rien coûter aujourd'hui.
+
 ## Une représentation, une URL (arbitré 2026-07-28)
 
 Question posée par la tendance dessinée : sous-endpoint ou paramètre

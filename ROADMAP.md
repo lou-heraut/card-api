@@ -21,20 +21,19 @@ service de la semaine du 7 décembre :
 
 1. Le référentiel des stations (`stations_meta`) gardé en cache, pour
    qu'une panne du référentiel Hub'Eau ne fasse plus tomber une tendance
-   déjà calculée (point 1 du 11, point 2 du 12). La question de doctrine
-   qu'il pose s'écrit dans `dev/decisions.md`.
+   déjà calculée (point 1 du 11, point 2 du 12), avec la superficie du
+   bassin, l'altitude et le reste de ce que Hub'Eau publie d'utile
+   (point 8 du 11). **En cours** : `dev/plans/2026-12-02_referential.md`.
 2. Une fiche inconnue refusée d'emblée en 422, avant toute lecture de
    chronique (point 7 du 11).
-3. La superficie du bassin et l'altitude, que Hub'Eau publie dans
-   `referentiel/sites` (point 8 du 11).
-4. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12).
+3. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12).
    C'est B2b de `dev/plans/2026-09-19_cache-followup.md`, écarté tant
    qu'aucun client ne s'en plaignait : MAKAHO s'en plaint. Mesurer
    d'abord ce qui reste une fois le point 1 livré.
-5. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
+4. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
    11). Mineur.
 
-Les points 1 à 3 changent ce qu'un client voit, ils partent ensemble
+Les points 1 et 2 changent ce qu'un client voit, ils partent ensemble
 dans une version. Les fiches d'un même indicateur à un paramètre près
 (point 3 du 12) relèvent de card.
 
@@ -53,6 +52,11 @@ environnementales de plusieurs sources. L'audit du 2026-10-11
 recommande un composant à part, que le service lirait comme il lit
 Hub'Eau. Questions à trancher avant toute ligne de code : quelles données,
 pour quels usagers, où cela vit, qui l'entretient.
+
+Formulé par l'utilisateur le 2026-12-02 : un service de gestion de cache
+de données et de flux temporisés, au service de processus comme celui de
+card-api. Le cache et le pool par familles (`dev/decisions.md`) en
+préparent la frontière.
 
 ## Rendre le catalogue lisible, pas seulement exact
 

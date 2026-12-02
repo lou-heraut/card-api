@@ -1,0 +1,159 @@
+> **Statut : en cours depuis le 2026-12-02.** Le référentiel des stations
+> gardé en cache, et le cache et le pool réorganisés par familles pour
+> l'accueillir. Vient des messages de MAKAHO (`dev/messages/`), point 1
+> de la section « Vers MAKAHO » de `ROADMAP.md`, qui renvoie ici tant que
+> ce plan est en cours. Ce qui est livré en sort et devient une
+> entrée de `CHANGELOG.md`.
+>
+> | étape                                       | état                  |
+> |---------------------------------------------|-----------------------|
+> | 1. les décisions dans `dev/decisions.md`    | **fait** le 2026-12-02 |
+> | 2. le cache et le pool par familles         | à faire               |
+> | 3. la famille des fiches de station         | à faire               |
+> | 4. les champs de la fiche                   | à faire, une question |
+> | 5. livrer, puis mesurer en production       | à faire               |
+
+# Le référentiel des stations en cache
+
+## D'où ça vient
+
+`stations_meta` joint à une réponse les fiches du référentiel Hub'Eau des
+stations demandées. Il était lu chez Hub'Eau à chaque demande, après le
+calcul, et deux fois : dans `main.py` pour la réponse immédiate, dans
+`jobs.py` pour la file. MAKAHO en a relevé le prix
+(`dev/messages/2026-11-11_makaho.md` point 1,
+`dev/messages/2026-11-12_makaho.md` point 2) :
+
+- 0,8 s par clic sur une tendance pourtant tout en cache ;
+- un 504 qui jette la tendance calculée quand le référentiel traîne, deux
+  chargements de sa page sur treize le 2026-11-12 ;
+- ni la superficie du bassin ni l'altitude, que Hub'Eau publie dans
+  `referentiel/sites` et que MAKAHO 1.0.0 affichait (point 8 du 11).
+
+Ce qui est décidé, et pourquoi, est dans `dev/decisions.md` : « Le
+référentiel accompagne le calcul, il ne le conditionne pas » et « Le
+cache et le pool par familles ». Ce plan ne le redit pas.
+
+## 2. Le cache et le pool par familles
+
+Aucun changement visible. La preuve attendue : la suite existante passe
+**sans qu'on la modifie**, puisqu'elle appelle directement les fonctions
+de chronique du cache (`chronicle_path`, `is_fresh`, `mark_read`...).
+
+- `cache.py` décrit une famille de données source : son dossier, sa
+  marque de format, son suffixe, son préfixe dans le registre. Les deux
+  dates, la fraîcheur, la lecture notée, l'ensemble de travail et
+  l'éviction s'écrivent une fois pour toutes les familles. Les fonctions
+  de chronique gardent leur nom et deviennent le cas de la famille
+  chronique.
+- `pool.py` demande à chaque famille ses lots à renouveler : une
+  chronique par lot, cent fiches par lot (le plafond d'un appel au
+  référentiel). Les lots de toutes les familles s'étalent sur la moitié
+  de la période, comme aujourd'hui les chroniques.
+- Les séries ne sont pas une famille de donnée source : elles gardent
+  leur clé et partagent seulement l'éviction.
+
+## 3. La famille des fiches de station
+
+- `hubeau.py` lit les fiches par paquets de cent : `referentiel/stations`,
+  puis `referentiel/sites` pour les codes de site trouvés, fusionnés en
+  une fiche plate par station. Les champs du site portent déjà leur
+  suffixe (`altitude_site`) ou un nom propre (`surface_bv`) : aucune
+  collision avec ceux de la station.
+- `pipeline.py` porte la seule fonction du référentiel, appelée par les
+  deux portes. Fiche assez fraîche : lue sur le disque. Sinon : lue chez
+  Hub'Eau par paquets, gardée. Hub'Eau ne répond pas : l'ancienne copie
+  est servie, ou la station est nommée comme manquante. Un échec de
+  Hub'Eau est journalisé comme événement, pour se voir dans `make stats`.
+- La réponse garde `stations_meta` (une liste, comme aujourd'hui) et
+  gagne deux champs, présents dès que `stations_meta` est demandé :
+  `stations_meta_fetched_at`, la date de lecture de la plus ancienne
+  fiche servie, et `stations_meta_missing`, vide quand tout va bien
+  (`code_station` et `reason` : `unknown` si Hub'Eau ne connaît pas le
+  code, `unavailable` s'il n'a pas répondu et qu'aucune copie n'existe).
+- `/v1/health` et `make stats` montrent la place de la nouvelle famille.
+- Tests, Hub'Eau simulé : une fiche fraîche ne coûte aucun appel ; une
+  panne sert l'ancienne copie avec sa date ; une panne sans copie rend
+  200 et nomme la station ; les deux portes rendent le même contrat ; le
+  pool renouvelle les fiches sans marquer de lecture ; l'éviction les
+  ramasse.
+
+## 4. Les champs de la fiche
+
+Principe arrêté avec l'utilisateur le 2026-12-02 : relayer tout ce qui
+peut servir scientifiquement, ou épargner une jointure à un humain, sous
+une liste déclarée (chaque champ décrit dans `/docs`, aucun qui change
+sans commit). Le poids ne départage pas, mesuré le 2026-12-02 sur les 228
+stations du RRSE :
+
+```
+                          brut       gzip
+avant (7 champs)          57 Kio     10 Kio
+liste proposée (33)       310 Kio    39 Kio
+tout (stations + sites)   551 Kio    63 Kio
+```
+
+Une fiche complète pèse ~2,4 Kio, une chronique ~100 Kio sur le disque.
+
+Liste de travail, noms de la source (règle des colonnes relayées) :
+
+- identité : `code_station`, `libelle_station`, `type_station`,
+  `code_site`, `libelle_site`
+- position : `longitude_station`, `latitude_station`, Lambert (question
+  ci-dessous)
+- administratif : `code_commune_station`, `libelle_commune`,
+  `code_departement`, `libelle_departement`, `code_region`,
+  `libelle_region`, ajoutés le 2026-12-02 pour épargner une jointure
+- rivière : `code_cours_eau`, `libelle_cours_eau`, `uri_cours_eau`,
+  `code_zone_hydro_site`
+- bassin et relief : `surface_bv`, `altitude_site`,
+  `code_systeme_alti_site` (le système d'altitude varie : code 3 sur 139
+  sites du RRSE, 2 sur 64, 0 sur 20)
+- régime et influence : `influence_generale_site`,
+  `influence_locale_station`, leurs deux commentaires,
+  `code_regime_station`, `premier_mois_annee_hydro_site`,
+  `premier_mois_etiage_site`
+- histoire : `en_service`, `date_ouverture_station`,
+  `date_fermeture_station`, `commentaire_station`, `commentaire_site`,
+  `descriptif_station`
+- qualité et réseaux : `qualification_donnees_station`,
+  `code_sandre_reseau_station`
+- mise à jour de la fiche chez Hub'Eau : `date_maj_station`,
+  `date_maj_site`
+
+Écartés : la position du site et la géométrie GeoJSON (la même position
+redite), `altitude_ref_alti_station` et ses trois dates (d'après son nom
+et ses dates, le zéro de l'échelle, qui sert aux hauteurs et non aux
+débits, à confirmer), les codes de lois statistiques, la finalité, le
+statut et le type du site, le tronçon et l'entité hydrographique (le
+cours d'eau, redit).
+
+**Question ouverte, les Lambert.** Hub'Eau donne `coordonnee_x_station`
+et `coordonnee_y_station` dans le système que dit `code_projection`, et
+ce système n'est pas le même partout : 227 stations du RRSE en code 26,
+dont les valeurs sont celles du Lambert 93, et `O347000101` (le Tarn à
+Saint-Victor-et-Melvieu) en code 5, y = 1 896 653, qui ressemble au
+Lambert II étendu. Relayés tels quels, ils tendent le piège qu'on veut
+éviter. À trancher avec l'utilisateur avant l'étape 4.
+
+## 5. Livrer, puis mesurer
+
+Les étapes 3 et 4 changent ce qu'un client voit : elles partent dans une
+même version, avec la fiche inconnue refusée en 422 (`ROADMAP.md`). Le
+déploiement reste un geste de l'utilisateur (`make update`), avant sa
+présentation de la semaine du 7 décembre. Ensuite : rejouer la mesure de
+MAKAHO (une tendance tout en cache, avec et sans `stations_meta`), et
+lire dans `make stats` les échecs du référentiel.
+
+## Questions laissées pour plus tard
+
+- `/v1/stations` cherche toujours en direct et rend 7 champs : une même
+  station a donc deux formes de fiche selon la route. Le servir depuis
+  la famille demanderait de chercher dans le cache, ce qui est une autre
+  question.
+- Les codes Sandre (influence, régime, qualification, système
+  d'altitude) sont relayés tels quels. Les décoder en libellés est une
+  étape à part.
+- Chaque fiche servie note une lecture au registre, comme chaque
+  chronique : 228 écritures SQLite par demande. À regarder avec le
+  plancher de 2,3 s (point 3 de « Vers MAKAHO »), sur mesure.
