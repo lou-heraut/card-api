@@ -10,7 +10,7 @@
 > | 1. les décisions dans `dev/decisions.md`    | **fait** le 2026-12-02 |
 > | 2. le cache et le pool par familles         | **fait** le 2026-12-02 |
 > | 3. la famille des fiches de station         | **fait** le 2026-12-02 |
-> | 4. les champs de la fiche                   | reste le Lambert 93   |
+> | 4. les champs de la fiche                   | **fait** le 2026-12-02 |
 > | 5. livrer, puis mesurer en production       | à faire               |
 
 # Le référentiel des stations en cache
@@ -157,9 +157,14 @@ latitude restent relayées (Leaflet, MAKAHO), et le service ajoute
 `x_lambert93` et `y_lambert93`, CALCULÉS depuis elles (noms anglais,
 puisque le service les produit), pour les scientifiques qui veulent du
 Lambert traçable. Les x et y bruts de Hub'Eau ne sont pas relayés.
-Reste à faire : la formule de l'IGN, vérifiée par un test contre les
-227 valeurs Lambert 93 de Hub'Eau, puis la décision « ce que la fiche
-relaie » dans `dev/decisions.md`.
+
+Fait le 2026-12-02 : `hubeau.lambert93`, les formules de la conique
+conforme de Lambert sur l'ellipsoïde GRS80, sans dépendance. Contre les
+227 stations du RRSE que Hub'Eau donne en Lambert 93, l'écart le plus
+grand est de 5 mm. Un test en garde quatre, aux extrémités du réseau
+(Bretagne, Corse, Pas-de-Calais, Pyrénées-Orientales), et l'origine de
+la projection. La décision est écrite dans `dev/decisions.md`, « Ce que
+la fiche du référentiel relaie ».
 
 ## 5. Livrer, puis mesurer
 

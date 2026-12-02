@@ -23,6 +23,7 @@ Points vérifiés sur l'API réelle (2026-07-16) :
 
 import re
 import hashlib
+import math
 import time
 
 import httpx
@@ -295,7 +296,67 @@ SITE_FIELDS = (
     "commentaire_influence_generale_site", "premier_mois_annee_hydro_site",
     "premier_mois_etiage_site", "commentaire_site", "date_maj_site",
 )
-REFERENTIAL_FIELDS = STATION_FIELDS + SITE_FIELDS
+# Ceux que le service CALCULE, d'où leurs noms anglais (règle des
+# colonnes, dev/decisions.md) : le Lambert 93 de la station (`lambert93`).
+COMPUTED_FIELDS = ("x_lambert93", "y_lambert93")
+REFERENTIAL_FIELDS = STATION_FIELDS + SITE_FIELDS + COMPUTED_FIELDS
+
+
+# RGF93 / Lambert-93 (EPSG:2154) : ellipsoïde GRS80, projection conique
+# conforme sécante, parallèles 44° et 49° N, origine 46°30' N et 3° E,
+# décalée à (700 000, 6 600 000). Fixé par le décret n° 2000-1276 : ces
+# constantes ne bougeront pas.
+_GRS80_A = 6378137.0
+_GRS80_F = 1 / 298.257222101
+_GRS80_E = math.sqrt(2 * _GRS80_F - _GRS80_F ** 2)
+_L93_LON0, _L93_LAT0, _L93_LAT1, _L93_LAT2 = map(
+    math.radians, (3.0, 46.5, 44.0, 49.0))
+
+
+def _l93_m(lat):
+    return math.cos(lat) / math.sqrt(1 - (_GRS80_E * math.sin(lat)) ** 2)
+
+
+def _l93_t(lat):
+    s = _GRS80_E * math.sin(lat)
+    return (math.tan(math.pi / 4 - lat / 2)
+            / ((1 - s) / (1 + s)) ** (_GRS80_E / 2))
+
+
+_L93_N = ((math.log(_l93_m(_L93_LAT1)) - math.log(_l93_m(_L93_LAT2)))
+          / (math.log(_l93_t(_L93_LAT1)) - math.log(_l93_t(_L93_LAT2))))
+_L93_AF = _GRS80_A * _l93_m(_L93_LAT1) / (_L93_N * _l93_t(_L93_LAT1) ** _L93_N)
+_L93_RHO0 = _L93_AF * _l93_t(_L93_LAT0) ** _L93_N
+
+
+def lambert93(lon: float, lat: float) -> tuple[float, float]:
+    """Le Lambert 93 d'un point donné en longitude et latitude (degrés).
+
+    Pourquoi le calculer au lieu de relayer les x et y de Hub'Eau : ils
+    sont dans le système que dit `code_projection`, qui n'est pas le même
+    partout. Sur les 228 stations du RRSE, une est en Lambert II étendu
+    (`O347000101`, le Tarn à Saint-Victor-et-Melvieu) ; relayée telle
+    quelle, elle tombe à 4 400 km de sa place pour qui la prend pour du
+    Lambert 93. La longitude et la latitude, elles, sont homogènes.
+
+    Formules de la conique conforme de Lambert sur l'ellipsoïde (Snyder,
+    « Map Projections, a Working Manual », USGS, 1987). Vérifié le
+    2026-12-02 contre les 227 autres stations du RRSE, que Hub'Eau donne
+    en Lambert 93 : 5 mm d'écart au plus. Arrondi au centimètre, en deçà
+    de ce qu'une position de station veut dire.
+    """
+    rho = _L93_AF * _l93_t(math.radians(lat)) ** _L93_N
+    theta = _L93_N * (math.radians(lon) - _L93_LON0)
+    return (round(700000.0 + rho * math.sin(theta), 2),
+            round(6600000.0 + _L93_RHO0 - rho * math.cos(theta), 2))
+
+
+def _lambert93_de(fiche: dict) -> dict:
+    lon, lat = fiche.get("longitude_station"), fiche.get("latitude_station")
+    if lon is None or lat is None:
+        return {"x_lambert93": None, "y_lambert93": None}
+    x, y = lambert93(lon, lat)
+    return {"x_lambert93": x, "y_lambert93": y}
 
 
 def fetch_referential(codes: list[str]) -> dict[str, dict]:
@@ -332,10 +393,9 @@ def fetch_referential(codes: list[str]) -> dict[str, dict]:
                 sites = {s["code_site"]: s for s in lus}
             for s in stations:
                 site = sites.get(s.get("code_site"), {})
-                fiches[s["code_station"]] = {
-                    **{k: s.get(k) for k in STATION_FIELDS},
-                    **{k: site.get(k) for k in SITE_FIELDS},
-                }
+                fiche = {**{k: s.get(k) for k in STATION_FIELDS},
+                         **{k: site.get(k) for k in SITE_FIELDS}}
+                fiches[s["code_station"]] = {**fiche, **_lambert93_de(fiche)}
     return fiches
 
 

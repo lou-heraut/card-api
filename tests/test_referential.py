@@ -209,3 +209,39 @@ def test_la_fiche_reunit_la_station_et_son_site(monkeypatch):
     assert set(f) == set(hubeau.REFERENTIAL_FIELDS)
     assert f["libelle_station"] == "st K000000002"
     assert (f["surface_bv"], f["altitude_site"]) == (850.0, 324.0)
+    assert f["x_lambert93"] is None        # pas de position, rien à calculer
+
+
+# Quatre stations du RRSE aux extrémités du réseau, telles que Hub'Eau les
+# publie en Lambert 93 (code_projection 26), lues le 2026-12-02.
+REPERES_L93 = [
+    # Bretagne : l'Aber Wrac'h au Drennec
+    ("J320571001", -4.361625222, 48.531278249, 157265.0, 6850989.0),
+    # Corse : le Bevinco à Olmeta-di-Tuda
+    ("Y731000301", 9.379983664, 42.603210511, 1223690.0, 6188224.0),
+    # Pas-de-Calais : la Hem à Tournehem-sur-la-Hem
+    ("E430601001", 2.029735836, 50.800549828, 631468.7462248, 7078651.9376619),
+    # Pyrénées-Orientales : le Mondony à Amélie-les-Bains-Palalda
+    ("Y024521001", 2.668843141, 42.468298184, 672725.1, 6152105.572),
+]
+
+
+@pytest.mark.parametrize("code, lon, lat, x, y", REPERES_L93)
+def test_le_lambert_93_retrouve_celui_de_hubeau(code, lon, lat, x, y):
+    """Le Lambert 93 que le service calcule depuis la longitude et la
+    latitude est celui que Hub'Eau publie, au centimètre : vérifié sur
+    les 227 stations du RRSE en code 26 (5 mm d'écart au plus), et tenu
+    ici sur les quatre coins du réseau."""
+    cx, cy = hubeau.lambert93(lon, lat)
+    assert abs(cx - x) < 0.02 and abs(cy - y) < 0.02, code
+
+
+def test_le_lambert_93_ne_relaie_pas_un_autre_systeme():
+    """`O347000101` est publiée par Hub'Eau en Lambert II étendu
+    (code_projection 5, y = 1 896 653). Calculé depuis sa longitude et sa
+    latitude, son Lambert 93 la remet dans l'Aveyron. L'origine de la
+    projection retombe exactement sur ses coordonnées décalées."""
+    assert hubeau.lambert93(3.0, 46.5) == (700000.0, 6600000.0)
+    x, y = hubeau.lambert93(2.8099986, 44.070217218)
+    assert (round(x), round(y)) == (684780, 6330153)
+

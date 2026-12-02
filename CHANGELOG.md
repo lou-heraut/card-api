@@ -53,8 +53,10 @@ des deux endroits.
   datée par `stations_meta_fetched_at`, et une station sans fiche est
   nommée dans `stations_meta_missing`. Chaque fiche réunit désormais la
   station et son site : superficie du bassin, altitude, cours d'eau,
-  influence, régime, historique, commune, département et région, 37
-  champs au lieu de 7. `/v1/health` gagne `data.referential_mb`. Ce
+  influence, régime, historique, commune, département et région, 39
+  champs au lieu de 7, dont le Lambert 93 que le service calcule depuis
+  la longitude et la latitude (`dev/decisions.md`, « Ce que la fiche du
+  référentiel relaie »). `/v1/health` gagne `data.referential_mb`. Ce
   qu'un client voit change : à publier avec la prochaine version.
   Détail : `dev/plans/2026-12-02_referential.md`, et pour la règle,
   `dev/decisions.md`.

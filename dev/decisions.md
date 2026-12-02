@@ -333,6 +333,45 @@ d'agrégation à part, que card-api lirait comme il lit Hub'Eau. Le sortir
 n'est pas décidé (`ROADMAP.md`, le projet d'agrégation), et la frontière
 garde la porte ouverte sans rien coûter aujourd'hui.
 
+## Ce que la fiche du référentiel relaie (arbitré 2026-12-02)
+
+Principe, choix de l'utilisateur : tout ce qui peut servir
+scientifiquement, ou épargner une jointure à un humain, tant que le
+poids reste raisonnable. Il l'est. Mesuré sur les 228 stations du RRSE,
+une fiche complète pèse ~2,4 Kio contre ~100 Kio pour une chronique, et
+les fiches du réseau entier une soixantaine de Kio compressées dans une
+réponse. Le poids ne départage donc pas.
+
+Ce qui départage, c'est le contrat. La liste est **déclarée**
+(`hubeau.STATION_FIELDS`, `SITE_FIELDS`), et non « tout ce que Hub'Eau
+publie » : un champ qu'il ajoute ou renomme ne change pas la réponse
+sans commit, et chaque champ peut se décrire. Les champs relayés gardent
+le nom de Hub'Eau (règle des colonnes relayées).
+
+Écarté parce que redit ou sans usage scientifique : la position du site
+et la géométrie GeoJSON (la même position), l'entité hydrographique (le
+cours d'eau, redit), le tronçon, les codes de lois statistiques, la
+finalité, le statut et le type du site, et `altitude_ref_alti_station`
+(d'après son nom et ses dates, le zéro de l'échelle, utile aux hauteurs
+et non aux débits, à confirmer). Les groupes retenus :
+`dev/plans/2026-12-02_referential.md`, étape 4.
+
+**Le Lambert 93 est calculé, pas relayé.** Hub'Eau donne x et y dans le
+système que dit `code_projection`, et ce système change d'une station à
+l'autre : une station du RRSE sur 228 est en Lambert II étendu, à 4 400
+km de sa place pour qui la lit en Lambert 93. Relayés, ils tendent le
+piège des conversions. La longitude et la latitude restent relayées,
+pour les cartes web. Le service y ajoute `x_lambert93` et `y_lambert93`,
+calculés depuis elles (`hubeau.lambert93`, à 5 mm près des valeurs de
+Hub'Eau sur les 227 autres), pour qui veut des coordonnées traçables.
+
+Les codes Sandre (influence, régime, qualification, système d'altitude)
+passent tels quels. Les décoder en libellés est une étape à part.
+
+Ajouter un champ revient à l'ajouter à la liste : une fiche gardée qui
+n'a pas exactement les champs de la liste n'est pas servie, elle est
+relue. C'est un changement de contrat, donc une version.
+
 ## Une représentation, une URL (arbitré 2026-07-28)
 
 Question posée par la tendance dessinée : sous-endpoint ou paramètre

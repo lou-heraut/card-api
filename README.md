@@ -154,7 +154,10 @@ Quelques paramètres méritent un mot :
   commune, département et région, cours d'eau, superficie du bassin
   versant, altitude, influence et régime, dates et commentaires
   d'historique. Les champs gardent le nom que Hub'Eau leur donne, pour
-  qu'une jointure se fasse sans traduction. Un résultat devient
+  qu'une jointure se fasse sans traduction. S'y ajoutent `x_lambert93`
+  et `y_lambert93`, que le service calcule depuis la longitude et la
+  latitude : Hub'Eau donne ses propres x et y dans un système qui change
+  d'une station à l'autre. Un résultat devient
   autoportant : tracer une carte ne demande plus d'aller chercher les
   positions ailleurs. Voir plus bas ce qui se passe quand Hub'Eau ne
   répond pas.
