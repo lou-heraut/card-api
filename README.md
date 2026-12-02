@@ -36,7 +36,7 @@ les droits qui vont avec.
 | Les mêmes, mais en R | le paquet R, qui appelle card sans le réécrire | [dépôt card4r](https://github.com/lou-heraut/card4r) |
 | Comprendre ce qu'une fiche calcule | la fiche dessinée | [`VCN10` en figure](https://card-api.riverly.inrae.fr/v1/cards/VCN10/figure) |
 | Savoir quels filtres existent | le vocabulaire de classification | [`/v1/vocabulary`](https://card-api.riverly.inrae.fr/v1/vocabulary) |
-| Brancher un site web | l'API depuis le navigateur (CORS ouvert) | [les fiches d'étiage](https://card-api.riverly.inrae.fr/v1/cards?phenomenon=basses%20eaux) |
+| Brancher un site web | l'API depuis le navigateur (CORS ouvert) | [les fiches d'étiage](https://card-api.riverly.inrae.fr/v1/cards?phenomenon=low-flows) |
 | Publier un résultat | citer la fiche par son `swhid`, présent dans la réponse | [CITATION.cff](https://github.com/lou-heraut/card/blob/main/CITATION.cff) |
 | Une variable qui n'existe pas | copier une fiche, l'adapter, l'exécuter chez vous | [développer sa propre fiche](https://github.com/lou-heraut/card#writing-your-own) |
 
@@ -98,10 +98,13 @@ recopient pas une par une.
 Chaque fiche définit une variable calculable sur la chronique de
 débit : module, étiages, crues, saisonnalité... Le catalogue se
 filtre par facettes de classification (`domain`, `phenomenon`,
-`season`, `output`...) ou par texte libre, en français ou en anglais :
+`season`, `output`...), désignées par leur identifiant que
+[`/v1/vocabulary`](https://card-api.riverly.inrae.fr/v1/vocabulary)
+liste avec ses libellés, ou par texte libre, en français ou en
+anglais :
 
 ```bash
-curl "https://card-api.riverly.inrae.fr/v1/cards?phenomenon=basses%20eaux&output=série"
+curl "https://card-api.riverly.inrae.fr/v1/cards?phenomenon=low-flows&output=series"
 curl "https://card-api.riverly.inrae.fr/v1/cards?statistic=change&search=VCN"
 curl "https://card-api.riverly.inrae.fr/v1/cards/VCN10?lang=fr"      # détail d'une fiche
 ```

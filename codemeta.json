@@ -7,7 +7,7 @@
   "datePublished": "2026-11-10",
   "codeRepository": "https://github.com/lou-heraut/card-api",
   "issueTracker": "https://github.com/lou-heraut/card-api/issues",
-  "license": "https://spdx.org/licenses/GPL-3.0-only",
+  "license": "https://spdx.org/licenses/GPL-3.0-or-later",
   "programmingLanguage": {
     "@type": "ComputerLanguage",
     "name": "Python"

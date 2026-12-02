@@ -5,16 +5,38 @@
 > ouvre un plan daté dans `dev/plans/`, vers lequel ce fichier renvoie
 > tant qu'il est en cours.
 
-# Feuille de route de card-api (mise à jour 2026-11-10)
+# Feuille de route de card-api (mise à jour 2026-12-02)
 
 ## Vers MAKAHO
 
 Le but est que MAKAHO (`../../MAKAHO_project/MAKAHO-next/`) prenne tout
-son contenu scientifique au service. Reste le chantier M1 de
-MAKAHO-next, à mener depuis son propre dossier : son `CLAUDE.md` et son
-`PLAN.md` disent où il en est, ne pas le redire ici.
+son contenu scientifique au service. Son chantier se mène depuis son
+propre dossier : son `CLAUDE.md` et son `ROADMAP.md` disent où il en
+est, ne pas le redire ici.
 
-Le contrat que MAKAHO attendait est en production (`CHANGELOG.md`).
+Ce que MAKAHO demande au service est dans `dev/messages/`, deux messages
+des 11 et 12 novembre, dont les constats ont été vérifiés dans le code
+le 2026-12-02. À traiter dans cet ordre, avant la présentation du
+service de la semaine du 7 décembre :
+
+1. Le référentiel des stations (`stations_meta`) gardé en cache, pour
+   qu'une panne du référentiel Hub'Eau ne fasse plus tomber une tendance
+   déjà calculée (point 1 du 11, point 2 du 12). La question de doctrine
+   qu'il pose s'écrit dans `dev/decisions.md`.
+2. Une fiche inconnue refusée d'emblée en 422, avant toute lecture de
+   chronique (point 7 du 11).
+3. La superficie du bassin et l'altitude, que Hub'Eau publie dans
+   `referentiel/sites` (point 8 du 11).
+4. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12).
+   C'est B2b de `dev/plans/2026-09-19_cache-followup.md`, écarté tant
+   qu'aucun client ne s'en plaignait : MAKAHO s'en plaint. Mesurer
+   d'abord ce qui reste une fois le point 1 livré.
+5. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
+   11). Mineur.
+
+Les points 1 à 3 changent ce qu'un client voit, ils partent ensemble
+dans une version. Les fiches d'un même indicateur à un paramètre près
+(point 3 du 12) relèvent de card.
 
 ## Une surveillance, plus tard et hors de card-api
 

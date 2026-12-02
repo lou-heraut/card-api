@@ -41,7 +41,24 @@ des deux endroits.
 
 ## Non publié
 
+### Corrigé
+
+- **Trois erreurs visibles relevées par MAKAHO (2026-12-02).** Deux
+  exemples du README filtraient le catalogue par libellé
+  (`phenomenon=basses%20eaux`, `output=série`) et répondaient 422 : ils
+  passent par les identifiants (`low-flows`, `series`), et un test essaie
+  désormais chaque lien de découverte du README. L'exemple R joignait les
+  positions sur `id` et classait sur `H`, devenus `code_station` et `h` :
+  sa carte sortait vide. `codemeta.json` déclarait `GPL-3.0-only` quand
+  `pyproject.toml` et `CITATION.cff` disent `GPL-3.0-or-later`, et
+  `tests/test_citation.py` accorde désormais les licences comme les
+  versions. Le détail : `dev/messages/2026-11-11_makaho.md`, points 4 à 6.
+
 ### Documentation
+
+- **Les demandes des autres projets ont leur dossier (2026-12-02),**
+  `dev/messages/`, où les deux messages de MAKAHO sont rangés. Ce qu'ils
+  demandent encore entre dans `ROADMAP.md`.
 
 - **Ménage du 2026-11-10.** `CARD_API_CHRONICLE_STATIONS`, seul réglage
   absent de `.env.example` et d'`INSTALL.md`, y entre ; les valeurs par

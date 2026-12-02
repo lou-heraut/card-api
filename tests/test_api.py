@@ -1,6 +1,8 @@
 """Tests de l'étape 1 : découverte du catalogue."""
 
 import datetime as dt
+import re
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -687,3 +689,22 @@ def test_tout_parametre_de_requete_vit_dans_un_modele_strict():
             annotation = q.field_info.annotation
             assert isinstance(annotation, type) and issubclass(
                 annotation, _Params), (route.path, q.name)
+
+
+def test_les_liens_de_decouverte_du_readme_repondent():
+    """Les exemples du README sont ce qu'un visiteur essaie en premier.
+
+    Deux d'entre eux filtraient encore par libellé (`basses eaux`,
+    `série`) après le passage des facettes aux slugs, et répondaient 422
+    sans que rien ne rougisse (relevé par MAKAHO le 2026-11-11). Seuls les
+    liens de découverte sont essayés : ceux de calcul demanderaient
+    Hub'Eau, que la suite hors ligne ne joint pas.
+    """
+    readme = (Path(__file__).resolve().parent.parent / "README.md"
+              ).read_text(encoding="utf-8")
+    liens = set(re.findall(
+        r"https://card-api\.riverly\.inrae\.fr"
+        r"(/v1/(?:cards|vocabulary)[^\s)\"`>]*)", readme))
+    assert len(liens) >= 4, liens
+    for lien in sorted(liens):
+        assert client.get(lien).status_code == 200, lien

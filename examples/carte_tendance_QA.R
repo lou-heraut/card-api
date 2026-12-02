@@ -16,8 +16,8 @@
 #     gitignoré, modèle : examples/.env.example) sous la forme
 #     CARD_API_KEY=... : JAMAIS de secret dans un fichier suivi par
 #     git. La clé est nécessaire au dépôt : 228 stations dépassent le
-#     plafond public des jobs (100). L'administrateur la crée sur la
-#     VM : make key name="Prénom Nom, labo"
+#     plafond public des jobs (lisible dans /v1, bloc limits).
+#     L'administrateur la crée sur la VM : make key name="Prénom Nom, labo"
 #   - reprise : le calcul tourne côté serveur et le résultat reste
 #     disponible plusieurs jours. Pour récupérer plus tard un job déjà
 #     déposé (ordinateur éteint entre-temps...), renseigner JOB avec
@@ -76,7 +76,7 @@ cat("\n")
 stopifnot(st$status == "done")
 
 res <- fromJSON(paste0(job_url, "/result"))
-tr <- res$data$QA                     # une ligne par station : H, p, a...
+tr <- res$data$QA                     # une ligne par station : h, p, a...
 
 # ── Palette de la fiche QA (voyage dans le meta de la réponse) ───────────────
 pal <- strsplit(res$meta$palette[res$meta$variable_en == "QA"], " ")[[1]]
@@ -84,7 +84,7 @@ pal <- strsplit(res$meta$palette[res$meta$variable_en == "QA"], " ")[[1]]
 # ── Positions : référentiel Hub'Eau joint au résultat (stations_meta) ────────
 if (is.null(res$stations_meta))
   stop("job déposé sans stations_meta = TRUE : redéposer (JOB <- \"\")")
-xy <- res$stations_meta[match(tr$id, res$stations_meta$code_station), ]
+xy <- res$stations_meta[match(tr$code_station, res$stations_meta$code_station), ]
 stopifnot(!anyNA(xy$longitude_station))
 
 # ── Classes : centrées sur 0, ouvertes aux extrêmes ─────────────────────────
@@ -104,7 +104,7 @@ carte <- tibble(
   lon = xy$longitude_station,
   lat = xy$latitude_station,
   classe = cut(rel, breaks = c(-Inf, edges, Inf), labels = labs),
-  sens = factor(ifelse(!tr$H, "ns",
+  sens = factor(ifelse(!tr$h, "ns",
                        ifelse(tr$a > 0, "hausse", "baisse")),
                 levels = c("hausse", "ns", "baisse")),
 )
