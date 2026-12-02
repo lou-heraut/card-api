@@ -41,6 +41,8 @@ des deux endroits.
 
 ## Non publié
 
+## 0.10.0 (2026-12-02)
+
 ### Modifié
 
 - **Le référentiel des stations est gardé en cache, et ne fait plus

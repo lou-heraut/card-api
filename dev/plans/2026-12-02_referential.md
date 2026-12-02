@@ -5,13 +5,13 @@
 > ce plan est en cours. Ce qui est livré en sort et devient une
 > entrée de `CHANGELOG.md`.
 >
-> | étape                                       | état                  |
-> |---------------------------------------------|-----------------------|
-> | 1. les décisions dans `dev/decisions.md`    | **fait** le 2026-12-02 |
-> | 2. le cache et le pool par familles         | **fait** le 2026-12-02 |
-> | 3. la famille des fiches de station         | **fait** le 2026-12-02 |
-> | 4. les champs de la fiche                   | **fait** le 2026-12-02 |
-> | 5. livrer, puis mesurer en production       | à faire               |
+> | étape                                    | état                      |
+> |------------------------------------------|---------------------------|
+> | 1. les décisions dans `dev/decisions.md` | **fait** le 2026-12-02    |
+> | 2. le cache et le pool par familles      | **fait** le 2026-12-02    |
+> | 3. la famille des fiches de station      | **fait** le 2026-12-02    |
+> | 4. les champs de la fiche                | **fait** le 2026-12-02    |
+> | 5. livrer, puis mesurer en production    | 0.10.0 coupée, à déployer |
 
 # Le référentiel des stations en cache
 
@@ -174,6 +174,11 @@ déploiement reste un geste de l'utilisateur (`make update`), avant sa
 présentation de la semaine du 7 décembre. Ensuite : rejouer la mesure de
 MAKAHO (une tendance tout en cache, avec et sans `stations_meta`), et
 lire dans `make stats` les échecs du référentiel.
+
+La 0.10.0 est coupée le 2026-12-02, avec la fiche inconnue refusée en
+422. Restent le déploiement et la mesure. Au premier passage, chaque
+fiche du RRSE est lue une fois chez Hub'Eau (trois lots de cent), puis
+servie depuis le disque.
 
 ## Questions laissées pour plus tard
 
