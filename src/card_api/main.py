@@ -1188,7 +1188,8 @@ def _csv_entete(out, endpoint):
         + (f" ({out['card_swhid']})" if out.get("card_swhid") else "")
         + f" · stase {out.get('stase_version')}"
         + (f" ({out['stase_swhid']})" if out.get("stase_swhid") else "")
-        + f" · api {out.get('api_version')}",
+        + f" · api {out.get('api_version')}"
+        + (f" ({out['api_swhid']})" if out.get("api_swhid") else ""),
         f"stations : {' · '.join(out['stations'])}",
         # Un export de chronique n'a ni fiche ni fenêtre d'échantillonnage :
         # l'en-tête décrit ce que l'enveloppe porte, il ne récite pas une

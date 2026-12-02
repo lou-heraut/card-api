@@ -96,14 +96,17 @@ def test_commit_publie_quand_l_image_le_connait(tmp_path, monkeypatch):
     # l'identité du calcul : c'est là que vivent les commits.
     monkeypatch.setattr(pipeline, "CARD_COMMIT", "abc123def456")
     monkeypatch.setattr(pipeline, "STASE_COMMIT", "789abc012def")
+    monkeypatch.setattr(pipeline, "API_COMMIT", "fedcba987654")
 
     v = main.versions()
     assert v["card_commit"] == "abc123def456"
     assert v["stase_commit"] == "789abc012def"
+    assert v["api_commit"] == "fedcba987654"
     # L'identifiant Software Heritage d'une révision git EST le hash du
     # commit : citable sans appel d'API, une fois le dépôt archivé.
     assert v["card_swhid"] == "swh:1:rev:abc123def456"
     assert v["stase_swhid"] == "swh:1:rev:789abc012def"
+    assert v["api_swhid"] == "swh:1:rev:fedcba987654"
 
 
 def test_les_commits_du_build_traversent_vraiment_la_chaine(tmp_path):
@@ -123,10 +126,11 @@ def test_les_commits_du_build_traversent_vraiment_la_chaine(tmp_path):
     import subprocess
     import sys
 
-    card_sha, stase_sha = "a" * 40, "b" * 40
+    card_sha, stase_sha, api_sha = "a" * 40, "b" * 40, "c" * 40
     refs = tmp_path / "build_refs.json"
     refs.write_text(json.dumps({"card": {"ref": "main", "commit": card_sha},
-                                "stase": {"ref": "main", "commit": stase_sha}}))
+                                "stase": {"ref": "main", "commit": stase_sha},
+                                "api": {"commit": api_sha}}))
 
     out = subprocess.run(
         [sys.executable, "-c",
@@ -139,6 +143,35 @@ def test_les_commits_du_build_traversent_vraiment_la_chaine(tmp_path):
     assert v["card_commit"] == card_sha
     assert v["stase_commit"] == stase_sha
     assert v["card_swhid"] == f"swh:1:rev:{card_sha}"
+    assert v["api_commit"] == api_sha
+    assert v["api_swhid"] == f"swh:1:rev:{api_sha}"
+
+
+def test_le_commit_du_service_vient_de_celui_qui_construit(tmp_path):
+    """Le code de card-api vient du dossier de construction, pas de
+    GitHub : `make refs` donne son commit par `API_COMMIT`, et le laisse
+    vide quand ce dossier a des modifications. Le script de construction
+    ne retient qu'un hash complet, sans quoi `api_swhid` ne résoudrait
+    pas."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parent.parent / "scripts" / "resolve_refs.py"
+
+    def construit(api_commit):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("CARD_REF", "STASE_REF")}     # aucun réseau
+        out = subprocess.run([sys.executable, str(script)],
+                             capture_output=True, text=True, check=True,
+                             env={**env, "API_COMMIT": api_commit})
+        return json.loads(out.stdout)["api"]["commit"]
+
+    assert construit("d" * 40) == "d" * 40
+    assert construit("") is None                   # arbre modifié
+    assert construit("main") is None               # une ref, pas un commit
 
 
 def test_versions_des_fiches_arrivent_a_l_utilisateur():

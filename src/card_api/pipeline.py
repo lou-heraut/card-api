@@ -157,6 +157,12 @@ try:
 except Exception:                                    # exécution hors install
     API_VERSION = "dev"
 
+# Le commit du service lui-même. Le numéro ne change qu'avec le contrat :
+# entre deux versions, seul le commit dit quel code a répondu. Donné par
+# celui qui construit l'image (`make refs`, `scripts/resolve_refs.py`),
+# et absent quand le dossier de construction n'était pas ce commit.
+API_COMMIT = _REFS.get("api", {}).get("commit")
+
 # Identité de la CONSTRUCTION de l'image, ingrédient de la clé du second
 # étage de cache. Deux choses changent un résultat sans changer un
 # commit : la bascule `CARD_ROLL_COMPAT`, documentée dans le
@@ -280,6 +286,9 @@ def versions():
     if STASE_COMMIT:
         v["stase_commit"] = STASE_COMMIT
         v["stase_swhid"] = f"swh:1:rev:{STASE_COMMIT}"
+    if API_COMMIT:
+        v["api_commit"] = API_COMMIT
+        v["api_swhid"] = f"swh:1:rev:{API_COMMIT}"
     return v
 
 

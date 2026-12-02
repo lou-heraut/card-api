@@ -50,8 +50,15 @@ refs:
 	test -n "$$CARD_SHA" -a -n "$$STASE_SHA" || exit 1
 	echo "card  $$CARD_REF -> $$CARD_SHA"
 	echo "stase $$STASE_REF -> $$STASE_SHA"
+	# Le commit de card-api n'est publié que si ce qui entre dans l'image
+	# est exactement ce commit : une modification locale le ferait mentir.
+	API_COMMIT=""
+	if test -z "$$(git status --porcelain -- pyproject.toml README.md src scripts)"; then
+	  API_COMMIT=$$(git rev-parse HEAD 2>/dev/null || true)
+	fi
+	echo "card-api -> $${API_COMMIT:-arbre modifié, commit non publié}"
 	CARD_REF=$$CARD_SHA; STASE_REF=$$STASE_SHA
-	export CARD_REF STASE_REF
+	export CARD_REF STASE_REF API_COMMIT
 	docker compose up -d --build
 
 up: env          ## construit et lance (première fois ou après modif locale)

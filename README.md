@@ -419,14 +419,14 @@ du jeton.
 Chaque réponse porte de quoi refaire le calcul plus tard, ou expliquer
 pourquoi il ne redonne pas la même chose :
 
-| Champ | Ce qu'il dit |
-|---|---|
-| `api_version` | la version du service qui a répondu |
-| `card_version`, `card_commit`, `card_swhid` | le corpus de fiches employé |
-| `stase_version`, `stase_commit`, `stase_swhid` | le moteur de calcul employé |
-| `meta[].version`, `meta[].swhid` | la définition de chaque variable, fiche par fiche |
-| `data_fetched_at` | quand les chroniques Hub'Eau ont été lues |
-| `data_fingerprint` | ce qu'elles contenaient |
+| Champ                                          | Ce qu'il dit                                      |
+|------------------------------------------------|---------------------------------------------------|
+| `api_version`, `api_commit`, `api_swhid`       | le service qui a répondu                          |
+| `card_version`, `card_commit`, `card_swhid`    | le corpus de fiches employé                       |
+| `stase_version`, `stase_commit`, `stase_swhid` | le moteur de calcul employé                       |
+| `meta[].version`, `meta[].swhid`               | la définition de chaque variable, fiche par fiche |
+| `data_fetched_at`                              | quand les chroniques Hub'Eau ont été lues         |
+| `data_fingerprint`                             | ce qu'elles contenaient                           |
 
 Les identifiants `swh:` s'ouvrent en collant
 `https://archive.softwareheritage.org/` devant : ils donnent le code et

@@ -150,11 +150,18 @@ la version de chaque fiche employée. Un résultat archivé dit donc
 exactement ce qui l'a produit, sans qu'aucun geste manuel ait été
 nécessaire.
 
-Les champs `card_swhid` et `stase_swhid` sont des identifiants pérennes
-Software Heritage : `swh:1:rev:` suivi du hash du commit, parce que SWH
-calcule ses identifiants de révision comme git. Ils s'ouvrent directement
-(`https://archive.softwareheritage.org/swh:1:rev:...`) et sont citables
-tels quels, les trois dépôts y étant archivés depuis le 2026-07-22.
+Les champs `card_swhid`, `stase_swhid` et `api_swhid` sont des
+identifiants pérennes Software Heritage : `swh:1:rev:` suivi du hash du
+commit, parce que SWH calcule ses identifiants de révision comme git. Ils
+s'ouvrent directement (`https://archive.softwareheritage.org/swh:1:rev:...`)
+et sont citables tels quels, les trois dépôts y étant archivés depuis le
+2026-07-22.
+
+Le commit de card-api (`api_commit`) est celui du dossier où l'image a
+été construite, que `make refs` lit avec git. Il n'est publié que si
+`src/`, `scripts/`, `pyproject.toml` et `README.md` n'y ont aucune
+modification locale : sinon le code qui tourne ne serait pas celui du
+commit, et le champ est absent.
 
 Épingler une ref précise (`CARD_REF=v0.2.0`) reste possible, par exemple
 pour reproduire un résultat ancien, mais ce n'est pas le mode normal.

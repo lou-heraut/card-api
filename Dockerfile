@@ -20,6 +20,9 @@ RUN pip install --no-cache-dir \
 # On fige donc aussi le commit résolu : le service le publie, et un
 # résultat reste reproductible même construit depuis une branche.
 COPY scripts/resolve_refs.py ./scripts/
+# Déclaré ici et non en tête : un ARG qui change invalide le cache de
+# toutes les couches RUN qui le suivent, et l'installation n'en dépend pas.
+ARG API_COMMIT=
 RUN python scripts/resolve_refs.py > /app/build_refs.json && cat /app/build_refs.json
 
 # cache des chroniques + journal d'usage (volume, cf. compose.yaml)

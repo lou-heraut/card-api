@@ -21,7 +21,7 @@ service de la semaine du 7 décembre :
 
 1. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12) :
    les chroniques ne sont plus relues quand les séries sont gardées
-   (`CHANGELOG.md`, Non publié). Reste à déployer, à laisser la première
+   (0.11.0, `CHANGELOG.md`). Reste à déployer, à laisser la première
    passe du pool signer les copies (elle démarre cinq minutes après le
    service et s'étale sur trois heures), puis à rejouer la mesure de
    MAKAHO comme le 2026-12-02 (`dev/plans/2026-12-02_referential.md`,

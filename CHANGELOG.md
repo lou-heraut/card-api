@@ -41,6 +41,19 @@ des deux endroits.
 
 ## Non publié
 
+## 0.11.0 (2026-12-03)
+
+### Ajouté
+
+- **Chaque réponse publie le commit de card-api (2026-12-03),** sous
+  `api_commit` et `api_swhid`, comme elle publiait déjà ceux de card et
+  de stase. Le numéro de version ne bouge qu'avec le contrat : entre
+  deux versions, rien ne disait quel code avait répondu. Le commit est
+  celui du dossier de construction, lu par `make refs`, et il est absent
+  si ce dossier a des modifications locales. Ce qu'un client voit
+  change, deux champs : d'où cette version. Détail : `INSTALL.md`,
+  "Savoir ce qui tourne".
+
 ### Modifié
 
 - **Une demande tout en cache ne relit plus les chroniques

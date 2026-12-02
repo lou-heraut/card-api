@@ -8,6 +8,7 @@ services:
       args:
         CARD_REF: ${CARD_REF:-main}
         STASE_REF: ${STASE_REF:-main}
+        API_COMMIT: ${API_COMMIT:-}
     restart: unless-stopped
     environment:
       CARD_API_SALT: ${CARD_API_SALT:?définir CARD_API_SALT dans .env}

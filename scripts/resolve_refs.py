@@ -23,6 +23,12 @@ révision comme git). Le service peut donc publier un SWHID citable sans
 appeler la moindre API, il suffit que le dépôt ait été archivé une fois
 pour que le lien résolve.
 
+Le commit de card-api lui-même ne se résout pas ainsi : son code vient
+du dossier de construction, pas de GitHub. Celui qui construit le donne
+par `API_COMMIT` (`make refs`), et seulement si ce dossier est
+exactement ce commit. Il n'est retenu que s'il a la forme d'un hash
+complet.
+
 Écrit un JSON sur la sortie standard. Une résolution qui échoue (réseau,
 quota GitHub) donne `null` : le service démarre quand même, il annoncera
 seulement le numéro de version.
@@ -31,6 +37,7 @@ seulement le numéro de version.
 import datetime as dt
 import json
 import os
+import re
 import urllib.request
 
 OWNER = "lou-heraut"
@@ -56,6 +63,9 @@ def main():
     for key, repo in (("card", "card"), ("stase", "stase")):
         ref = os.environ.get(f"{key.upper()}_REF")
         out[key] = {"ref": ref, "commit": resolve(repo, ref)}
+    commit = os.environ.get("API_COMMIT", "")
+    out["api"] = {"commit": commit if re.fullmatch(r"[0-9a-f]{40}", commit)
+                  else None}
     # L'instant de construction identifie l'image ENTIÈRE, dépendances
     # comprises, sans avoir à les énumérer : une reconstruction tire
     # peut-être un numpy plus récent, ou change la valeur d'une bascule
