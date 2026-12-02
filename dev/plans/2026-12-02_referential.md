@@ -1,17 +1,16 @@
-> **Statut : en cours depuis le 2026-12-02.** Le référentiel des stations
+> **Statut : terminé le 2026-12-02.** Le référentiel des stations
 > gardé en cache, et le cache et le pool réorganisés par familles pour
-> l'accueillir. Vient des messages de MAKAHO (`dev/messages/`), point 1
-> de la section « Vers MAKAHO » de `ROADMAP.md`, qui renvoie ici tant que
-> ce plan est en cours. Ce qui est livré en sort et devient une
-> entrée de `CHANGELOG.md`.
+> l'accueillir. Vient des messages de MAKAHO (`dev/messages/`). Livré
+> dans la 0.10.0 (`CHANGELOG.md`), déployé et mesuré en production le
+> même jour (étape 5).
 >
-> | étape                                    | état                      |
-> |------------------------------------------|---------------------------|
-> | 1. les décisions dans `dev/decisions.md` | **fait** le 2026-12-02    |
-> | 2. le cache et le pool par familles      | **fait** le 2026-12-02    |
-> | 3. la famille des fiches de station      | **fait** le 2026-12-02    |
-> | 4. les champs de la fiche                | **fait** le 2026-12-02    |
-> | 5. livrer, puis mesurer en production    | 0.10.0 coupée, à déployer |
+> | étape                                    | état                   |
+> |------------------------------------------|------------------------|
+> | 1. les décisions dans `dev/decisions.md` | **fait** le 2026-12-02 |
+> | 2. le cache et le pool par familles      | **fait** le 2026-12-02 |
+> | 3. la famille des fiches de station      | **fait** le 2026-12-02 |
+> | 4. les champs de la fiche                | **fait** le 2026-12-02 |
+> | 5. livrer, puis mesurer en production    | **fait** le 2026-12-02 |
 
 # Le référentiel des stations en cache
 
@@ -176,9 +175,32 @@ MAKAHO (une tendance tout en cache, avec et sans `stations_meta`), et
 lire dans `make stats` les échecs du référentiel.
 
 La 0.10.0 est coupée le 2026-12-02, avec la fiche inconnue refusée en
-422. Restent le déploiement et la mesure. Au premier passage, chaque
-fiche du RRSE est lue une fois chez Hub'Eau (trois lots de cent), puis
-servie depuis le disque.
+422, et déployée le même jour (`/v1/health` rend 0.10.0).
+
+La mesure de MAKAHO a été rejouée le soir même, dans ses conditions du
+2026-11-12 : `/v1/trend`, QA, les 228 stations du RRSE,
+`sampling=preferred`, avec la clé MAKAHO et par son client, depuis le
+poste de l'utilisateur, six appels à la suite :
+
+```
+appel  stations_meta  durée  ce qui s'est passé
+1      sans           9,4 s  premier appel depuis le déploiement
+2      sans           2,4 s
+3      avec           6,5 s  228 fiches lues chez Hub'Eau puis gardées
+4      avec           2,4 s
+5      avec           2,2 s
+6      sans           2,3 s
+```
+
+- Le référentiel gardé ne coûte plus rien de mesurable : 2,2 à 2,4 s
+  avec ou sans lui, quand il ajoutait 0,8 s le 2026-11-12. Aucune fiche
+  manquante.
+- Le premier remplissage coûte environ 4 s, une fois (appel 3).
+- Le premier appel recalcule sans doute les séries, la version de
+  l'image entrant dans leur clé (non vérifié). Une fois par
+  déploiement.
+- Le plancher de 2,3 s reste entier. Le référentiel n'y était pour
+  rien : c'est le point suivant de `ROADMAP.md`.
 
 ## Questions laissées pour plus tard
 
@@ -190,8 +212,8 @@ servie depuis le disque.
   d'altitude) sont relayés tels quels. Les décoder en libellés est une
   étape à part.
 - Chaque fiche servie note une lecture au registre, comme chaque
-  chronique : 228 écritures SQLite par demande. À regarder avec le
-  plancher de 2,3 s (point 2 de « Vers MAKAHO »), sur mesure.
+  chronique : 228 écritures SQLite par demande. Rien de mesurable le
+  2026-12-02 (étape 5).
 
 ## Le cache en schémas
 

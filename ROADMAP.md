@@ -19,15 +19,13 @@ des 11 et 12 novembre, dont les constats ont été vérifiés dans le code
 le 2026-12-02. À traiter dans cet ordre, avant la présentation du
 service de la semaine du 7 décembre :
 
-1. Déployer avant la présentation ce qui a été livré pour MAKAHO (le
-   référentiel en cache, sa superficie, son altitude, la fiche inconnue
-   en 422 : `CHANGELOG.md`), puis rejouer en production la mesure de
-   MAKAHO : étape 5 de `dev/plans/2026-12-02_referential.md`, en cours.
-2. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12).
+1. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12).
    C'est B2b de `dev/plans/2026-09-19_cache-followup.md`, écarté tant
-   qu'aucun client ne s'en plaignait : MAKAHO s'en plaint. Mesurer
-   d'abord ce qui reste une fois le point 1 déployé.
-3. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
+   qu'aucun client ne s'en plaignait : MAKAHO s'en plaint. Le
+   référentiel en cache n'y change rien, mesuré en production le
+   2026-12-02 avec la 0.10.0 : 2,3 s avec ou sans `stations_meta`
+   (`dev/plans/2026-12-02_referential.md`, étape 5).
+2. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
    11). Mineur.
 
 Les fiches d'un même indicateur à un paramètre près (point 3 du 12)
