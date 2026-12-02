@@ -66,15 +66,19 @@ src/card_api/
                d'un seuil, la demande devient un job. Une même URL peut partir
                en file puis répondre en direct : c'est voulu.
   hubeau.py    le client Hub'Eau. Colonne `code_station`, le nom de la
-               source. L'empreinte hache aussi le NOM des colonnes.
+               source. L'empreinte hache aussi le NOM des colonnes. Les champs
+               du référentiel sont une liste DÉCLARÉE (`STATION_FIELDS`...) :
+               en ajouter un change le contrat. Le Lambert 93 est calculé
+               (`lambert93`), jamais relayé.
   cache.py     le disque, et son seul propriétaire, par familles de donnée
-               source (chroniques, référentiel) plus les séries. Deux dates à ne jamais
-               confondre : la collecte (fraîcheur) et la dernière lecture
-               (éviction). Une DEMANDE marque la lecture, un rafraîchissement
-               jamais. Le cache accélère, il ne doit jamais être une
-               dépendance.
+               source (chroniques, référentiel) plus les séries. Deux dates
+               à ne jamais confondre : la collecte (fraîcheur) et la
+               dernière lecture (éviction). Une DEMANDE marque la lecture,
+               un rafraîchissement jamais. Le cache accélère, il ne doit
+               jamais être une dépendance.
   pool.py      tâche de fond : rafraîchit ce qui est déjà en cache, un peu
-               avant l'âge accepté, et évince ce que personne ne lit. Ne
+               avant l'âge accepté, par lots propres à chaque famille
+               (`_renouvellements`), et évince ce que personne ne lit. Ne
                marque aucune lecture.
   usage.py     quotas par IP, larges à dessein ; un refus est journalisé
                comme ÉVÉNEMENT, jamais comme usage. Journal sans IP en clair.

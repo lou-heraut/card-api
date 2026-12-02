@@ -191,4 +191,93 @@ servie depuis le disque.
   étape à part.
 - Chaque fiche servie note une lecture au registre, comme chaque
   chronique : 228 écritures SQLite par demande. À regarder avec le
-  plancher de 2,3 s (point 3 de « Vers MAKAHO »), sur mesure.
+  plancher de 2,3 s (point 2 de « Vers MAKAHO »), sur mesure.
+
+## Le cache en schémas
+
+Dessinés pendant la session du 2026-12-02 pour être réutilisés (la
+présentation du service), à jour de la 0.10.0. Les durées sont les
+valeurs par défaut, que `/v1` publie (bloc `limits`).
+
+Une demande de tendance :
+
+```
+GET /v1/trend?stations=...&cards=QA&stations_meta=true
+ │
+ ▼
+1 chroniques   copie de moins de 30 j ?     non ─▶ Hub'Eau obs_elab, puis gardée
+ │ (étage 1)   oui : relue sur le disque
+ │
+ │             chaque chronique est signée (empreinte)
+ ▼
+2 séries       déjà calculée pour sa clé ?  non ─▶ card agrège, puis gardée
+ │ (étage 2)   oui : relue sur le disque
+ ▼
+3 tendance     stase : Mann-Kendall, pente de Sen
+ │
+ ▼
+4 référentiel  fiche de moins de 30 j ?     non ─▶ Hub'Eau referentiel/stations
+ │ (étage 1)   oui : relue sur le disque           et referentiel/sites, puis gardée
+ │             Hub'Eau en panne : la dernière fiche est servie, datée,
+ │             ou la réponse dit laquelle manque
+ ▼
+réponse        200 dès que le calcul a réussi
+```
+
+Ce que le cache garde :
+
+```
+                    vient de dehors ?     vieillit ?   le pool la renouvelle ?   le pool l'évince ?
+chronique           oui, Hub'Eau          oui          oui, une par appel        oui
+fiche du référ.     oui, Hub'Eau          oui          oui, cent par appel       oui
+série annuelle      non, card la calcule  non          non, sa clé change        oui
+```
+
+Le pool, et les deux dates :
+
+```
+le pool, dans le service, toutes les 6 h
+ 1. évince ce que personne n'a lu depuis 90 j, familles et séries
+ 2. renouvelle ce qui approche de l'âge accepté (25 j sur 30), par lots
+      chroniques          lots de 1     obs_elab, chronique entière
+      fiches du référ.    lots de 100   referentiel/stations + sites
+    les lots de toutes les familles s'étalent sur la moitié de la période
+
+chaque copie porte deux dates
+ collecte          lue chez Hub'Eau          ─▶ fraîcheur, data_fetched_at
+ dernière lecture  demandée par quelqu'un    ─▶ éviction
+une demande marque une lecture, le pool jamais
+```
+
+La clé d'une série, et pourquoi elle ne se périme pas avec le temps :
+
+```
+clé d'une série = SHA-256 de tout ce qui peut changer sa valeur
+ station    K518302002
+ empreinte  SHA-256 de la chronique entière (~22 000 jours)
+ fiche      QA, et le SWHID de son fichier YAML
+ période    start et end, tels que demandés
+ sampling   tel que demandé
+ build      l'image du service (versions de card et stase)
+ roll       un réglage de card qui change la moyenne mobile
+
+ jour 0    chronique lue chez Hub'Eau     empreinte A   série calculée, rangée sous la clé A
+ jour 12   une demande                    empreinte A   clé A trouvée, série relue
+ jour 26   le pool relit la chronique,
+           Hub'Eau a révisé 1987          empreinte B
+ jour 30   une demande                    empreinte B   clé B absente, série recalculée
+ jour 116  la clé A n'a plus été lue depuis 90 j        elle est évincée
+```
+
+La frontière que les familles tracent (`dev/decisions.md`) :
+
+```
+ la donnée source                            le calcul
+ hubeau.py   lire chez Hub'Eau               pipeline.py   calculer
+ cache.py    garder, dater                   main.py       servir
+ pool.py     renouveler, évincer
+             par famille : chronique,
+             fiche du référentiel
+
+ Hub'Eau ──▶ la donnée source ──▶ le calcul ──▶ client
+```
