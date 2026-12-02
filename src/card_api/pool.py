@@ -26,6 +26,12 @@ Deux gestes par passe, et ils ne répondent pas à la même question.
   le pool renouvelle chaque copie un peu AVANT l'âge que le service
   accepte, pour qu'aucune requête n'ait à la retélécharger elle-même.
 
+**Une passe pour toutes les familles** de donnée source (`cache.FAMILIES`).
+Chacune dit ici, et seulement ici, comment se relire chez Hub'Eau et par
+lots de quelle taille (`_renouvellements`) : le pool est le seul module
+qui connaisse à la fois le disque et la source. Une famille de plus ne
+change pas la passe.
+
 **Poli, par construction.** Les téléchargements s'étalent sur la moitié de
 la période de passe, si bien que rien ne part en rafale et qu'une passe
 finit toujours avant la suivante. L'espacement se déduit du nombre à faire,
@@ -37,8 +43,9 @@ l'image redémarre.
 **Le pool ne marque AUCUNE lecture**, et c'est la règle sur laquelle repose
 toute l'éviction. Il réécrit les copies, donc écrase leur date de collecte ;
 s'il marquait aussi les lectures, toutes les entrées paraîtraient
-consultées en permanence et rien ne sortirait jamais du cache. Il passe par
-`fetch_chronicle(refresh=True)`, qui ne marque rien.
+consultées en permanence et rien ne sortirait jamais du cache. Il relit
+chaque famille par un chemin qui ne marque rien (`refresh=True` pour une
+chronique).
 """
 
 import os
@@ -125,12 +132,28 @@ def seuil_jours() -> float:
     return cache.MAX_AGE_DAYS * (1 - MARGE)
 
 
+def _renouvellements():
+    """Chaque famille, la taille d'un de ses lots, et comment relire un lot
+    chez Hub'Eau SANS marquer de lecture.
+
+    Le module `hubeau` est lu au moment de la passe, et non retenu à
+    l'import : les tests le remplacent.
+    """
+    return (
+        (cache.CHRONICLES, 1,
+         lambda lot: hubeau.fetch_chronicle(lot[0], refresh=True)),
+    )
+
+
 def passe(espacement: float | None = None) -> dict:
     """Une passe complète : évincer, puis rafraîchir en s'étalant.
 
-    `espacement` est en secondes ; `None` l'étale sur la moitié de la
-    période de passe. Les tests le mettent à 0, faute de quoi ils
-    attendraient des heures.
+    `espacement` est en secondes, entre deux lots ; `None` étale les lots
+    de toutes les familles sur la moitié de la période de passe. Les tests
+    le mettent à 0, faute de quoi ils attendraient des heures.
+
+    Le bilan compte des COPIES (rafraîchies, en échec, candidates), toutes
+    familles ensemble : un lot de cent fiches qui échoue fait cent échecs.
     """
     try:
         bilan = cache.evict(EVICTION_JOURS)
@@ -138,26 +161,32 @@ def passe(espacement: float | None = None) -> dict:
         # L'éviction s'abstient, le rafraîchissement continue : les deux
         # gestes d'une passe répondent à deux questions, et l'un n'a pas
         # besoin de l'autre.
-        bilan = {"chroniques": 0, "series": 0, "eviction": f"abandon ({e})"}
-    a_faire = [s for s in cache.cached_stations()
-               if not cache.is_fresh(s, seuil_jours())]
+        bilan = {**{f.name: 0 for f in cache.FAMILIES}, "series": 0,
+                 "eviction": f"abandon ({e})"}
+    lots = []
+    for famille, taille, relire in _renouvellements():
+        a_faire = [s for s in cache.cached_stations(famille)
+                   if not cache.is_fresh(s, seuil_jours(), famille)]
+        lots += [(relire, a_faire[i:i + taille])
+                 for i in range(0, len(a_faire), taille)]
     if espacement is None:
-        espacement = (PASSE_HEURES * 3600 * 0.5) / max(len(a_faire), 1)
+        espacement = (PASSE_HEURES * 3600 * 0.5) / max(len(lots), 1)
 
     faites, echecs = 0, 0
-    for i, station in enumerate(a_faire):
+    for i, (relire, lot) in enumerate(lots):
         if i and espacement:
             time.sleep(espacement)
         try:
             # Entière, et sans marquer de lecture : les deux garde-fous.
-            hubeau.fetch_chronicle(station, refresh=True)
-            faites += 1
+            relire(lot)
+            faites += len(lot)
         except Exception:
-            # Une station qui ne répond pas ne doit pas arrêter la passe :
-            # le pool repassera, et le service sert la copie en place en
-            # attendant. Le compte des échecs suffit à le voir.
-            echecs += 1
-    bilan.update(rafraichies=faites, echecs=echecs, candidates=len(a_faire))
+            # Un lot qui ne répond pas ne doit pas arrêter la passe : le pool
+            # repassera, et le service sert la copie en place en attendant.
+            # Le compte des échecs suffit à le voir.
+            echecs += len(lot)
+    bilan.update(rafraichies=faites, echecs=echecs,
+                 candidates=sum(len(lot) for _, lot in lots))
     global _derniere_passe
     _derniere_passe = time.time()
     _repousse_echeance(PASSE_HEURES * 3600)     # le sommeil de `_boucle`

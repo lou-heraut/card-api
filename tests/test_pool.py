@@ -274,7 +274,7 @@ def test_une_passe_qui_echoue_ne_repousse_pas_l_echeance(pool_allume,
     pool._repousse_echeance(0)
     echeance = pool._echeance
 
-    def en_panne():
+    def en_panne(*_famille):
         raise OSError("disque illisible")
     monkeypatch.setattr(cache, "cached_stations", en_panne)
     with pytest.raises(OSError):

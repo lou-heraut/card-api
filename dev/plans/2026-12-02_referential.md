@@ -8,7 +8,7 @@
 > | étape                                       | état                  |
 > |---------------------------------------------|-----------------------|
 > | 1. les décisions dans `dev/decisions.md`    | **fait** le 2026-12-02 |
-> | 2. le cache et le pool par familles         | à faire               |
+> | 2. le cache et le pool par familles         | **fait** le 2026-12-02 |
 > | 3. la famille des fiches de station         | à faire               |
 > | 4. les champs de la fiche                   | à faire, une question |
 > | 5. livrer, puis mesurer en production       | à faire               |
@@ -52,6 +52,13 @@ de chronique du cache (`chronicle_path`, `is_fresh`, `mark_read`...).
   de la période, comme aujourd'hui les chroniques.
 - Les séries ne sont pas une famille de donnée source : elles gardent
   leur clé et partagent seulement l'éviction.
+
+Fait le 2026-12-02. Un seul test a été touché, et pas pour un
+comportement : `test_une_passe_qui_echoue_ne_repousse_pas_l_echeance`
+remplace `cached_stations` par une doublure sans argument, alors que le
+pool lui passe désormais la famille. L'éviction par le temps et par la
+place, qui parcouraient chacune le disque à leur façon, passent par un
+seul parcours (`cache._fichiers`).
 
 ## 3. La famille des fiches de station
 

@@ -81,6 +81,13 @@ demandes simultanées sur la même entrée peuvent la calculer deux fois,
 c'est du gaspillage acceptable ; lire un fichier à moitié écrit ne l'est
 pas.
 
+**Des familles de donnée source.** La chronique est une famille : une
+copie par station, lue chez Hub'Eau, qui vieillit et se renouvelle. Tout
+ce qui vaut pour elle (les deux dates, la fraîcheur, l'ensemble de
+travail, l'éviction) s'écrit une fois pour toutes les familles, et une
+famille ne déclare que ce qui la distingue sur le disque (`Family`).
+Raison : `dev/decisions.md`, « Le cache et le pool par familles ».
+
 **Deux étages.** Le premier garde la matière première, la chronique
 journalière ; le second garde le PRODUIT, la série annuelle déjà agrégée,
 sous une clé qui énumère tout ce qui a pu influencer sa valeur (cf.
@@ -104,6 +111,7 @@ import pathlib
 import sqlite3
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -126,10 +134,10 @@ MAX_AGE_DAYS = float(os.environ.get("CARD_API_MAX_AGE_DAYS", 30))
 # une dérive. Raisonnement complet : dev/plans/2026-09-19_cache-followup.md (B1).
 MAX_GO = float(os.environ.get("CARD_API_CACHE_MAX_GB", 5))
 
-# Préfixes de clé du registre : les deux familles d'entrées cohabitent
-# dans la même table sans pouvoir se confondre, et l'éviction les traite
-# de la même façon puisque c'est la même question.
-_CHRONIQUE = "chronique:"
+# Préfixe de clé des séries dans le registre. Chaque famille de donnée
+# source a le sien (`Family.prefix`) : toutes les entrées cohabitent dans
+# la même table sans pouvoir se confondre, et l'éviction les traite de la
+# même façon puisque c'est la même question.
 _SERIE = "serie:"
 
 _SCHEMA = """
@@ -157,13 +165,25 @@ _con_chemin: Path | None = None
 def data_dir() -> Path:
     """Racine des données du service (cache, registre, file, journal)."""
     d = Path(os.environ.get("CARD_API_DATA", "./data"))
-    (d / "chroniques").mkdir(parents=True, exist_ok=True)
+    d.mkdir(parents=True, exist_ok=True)
     return d
 
 
-def chronicles_dir() -> Path:
-    """Dossier des chroniques journalières en cache."""
-    return data_dir() / "chroniques"
+# ── Les familles de donnée source ────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Family:
+    """Une sorte de donnée source, gardée en une copie par station.
+
+    Ce qui la distingue sur le disque, et rien d'autre. Ce qui la distingue
+    chez Hub'Eau (comment la relire, par lots de quelle taille) est dans
+    `pool.py`, seul module qui connaît les deux côtés.
+    """
+
+    name: str      # son dossier, et sa clé dans le bilan d'éviction
+    prefix: str    # le préfixe de ses clés dans le registre des lectures
+    format: str    # la marque de format, dans le nom des copies
+    suffix: str    # l'extension des copies
 
 
 # Marque de format dans le NOM des copies de chronique, à incrémenter dès
@@ -180,22 +200,46 @@ def chronicles_dir() -> Path:
 # « dates dupliquées » que rien ne rattache à sa cause. Tant que les copies
 # vivaient un jour, le cas s'effaçait de lui-même ; l'âge accepté étant passé
 # au mois, il peut durer des semaines.
-_FORMAT = "v3"
+CHRONICLES = Family(name="chroniques", prefix="chronique:", format="v3",
+                    suffix=".parquet")
+
+# Toutes les familles, dans l'ordre où l'éviction les parcourt.
+FAMILIES = (CHRONICLES,)
+
+# Le préfixe des chroniques sous son ancien nom, que les tests lisent.
+_CHRONIQUE = CHRONICLES.prefix
 
 
-def chronicle_path(station: str) -> Path:
-    """Emplacement de la copie locale d'une chronique.
+def family_dir(family: Family) -> Path:
+    """Dossier d'une famille, créé au besoin."""
+    d = data_dir() / family.name
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def chronicles_dir() -> Path:
+    """Dossier des chroniques journalières en cache."""
+    return family_dir(CHRONICLES)
+
+
+def entry_path(station: str, family: Family = CHRONICLES) -> Path:
+    """Emplacement de la copie locale d'une station dans une famille.
 
     Le nom porte la marque de format : une copie écrite par un client plus
     ancien n'est donc même pas trouvée, ce qui la rend inoffensive. Les
     codes de station n'ont pas de point, si bien que ce qui précède le
     premier point est toujours la station, quel que soit le format.
     """
-    return chronicles_dir() / f"{station}.{_FORMAT}.parquet"
+    return family_dir(family) / f"{station}.{family.format}{family.suffix}"
 
 
-def collected_at(station: str) -> str | None:
-    """Date de collecte RÉELLE de la chronique en cache (UTC ISO).
+def chronicle_path(station: str) -> Path:
+    """Emplacement de la copie locale d'une chronique."""
+    return entry_path(station, CHRONICLES)
+
+
+def collected_at(station: str, family: Family = CHRONICLES) -> str | None:
+    """Date de collecte RÉELLE de la copie en cache (UTC ISO).
 
     Hub'Eau révise ses données : deux appels identiques à quelques
     semaines d'écart ne donnent pas les mêmes nombres. Un résultat doit
@@ -204,14 +248,15 @@ def collected_at(station: str) -> str | None:
     diffèrent d'autant. C'est ce que le service publie sous
     `data_fetched_at`.
     """
-    p = chronicle_path(station)
+    p = entry_path(station, family)
     if not p.exists():
         return None
     return (dt.datetime.fromtimestamp(p.stat().st_mtime, dt.timezone.utc)
             .replace(microsecond=0).isoformat())
 
 
-def is_fresh(station: str, max_age: float | None = None) -> bool:
+def is_fresh(station: str, max_age: float | None = None,
+             family: Family = CHRONICLES) -> bool:
     """Cette copie est-elle assez fraîche POUR CE QUI EST DEMANDÉ ?
 
     `max_age` est un nombre de JOURS, celui que la requête accepte ;
@@ -232,7 +277,7 @@ def is_fresh(station: str, max_age: float | None = None) -> bool:
     d'avancement.
     """
     jours = MAX_AGE_DAYS if max_age is None else max_age
-    p = chronicle_path(station)
+    p = entry_path(station, family)
     return p.exists() and time.time() - p.stat().st_mtime < jours * 86400
 
 
@@ -306,8 +351,8 @@ def _oublie_cle(cle: str) -> None:
         pass
 
 
-def mark_read(station: str) -> None:
-    """Note que quelqu'un vient de DEMANDER cette chronique.
+def mark_read(station: str, family: Family = CHRONICLES) -> None:
+    """Note que quelqu'un vient de DEMANDER cette copie.
 
     À appeler sur le chemin d'une demande, jamais sur celui du
     rafraîchissement périodique : c'est toute la raison d'être de cette
@@ -318,11 +363,12 @@ def mark_read(station: str) -> None:
     date, l'entrée passe pour n'avoir jamais été lue, donc sort du cache
     plus tôt. On repaie un téléchargement, on ne rend rien de faux.
     """
-    _marque_cle(_CHRONIQUE + station)
+    _marque_cle(family.prefix + station)
 
 
-def _ligne(station: str) -> tuple[float, int] | None:
-    return _ligne_sure(_CHRONIQUE + station)
+def _ligne(station: str,
+           family: Family = CHRONICLES) -> tuple[float, int] | None:
+    return _ligne_sure(family.prefix + station)
 
 
 def _ligne_sure(cle: str) -> tuple[float, int] | None:
@@ -338,43 +384,43 @@ def _ligne_sure(cle: str) -> tuple[float, int] | None:
         return None
 
 
-def last_read(station: str) -> str | None:
+def last_read(station: str, family: Family = CHRONICLES) -> str | None:
     """Date de dernière lecture (UTC ISO), ou None si jamais demandée."""
-    ligne = _ligne(station)
+    ligne = _ligne(station, family)
     if ligne is None:
         return None
     return (dt.datetime.fromtimestamp(ligne[0], dt.timezone.utc)
             .replace(microsecond=0).isoformat())
 
 
-def read_age(station: str) -> float | None:
+def read_age(station: str, family: Family = CHRONICLES) -> float | None:
     """Secondes écoulées depuis la dernière demande, None si jamais.
 
     C'est la question de l'éviction, qui efface ce que personne ne lit
     plus. `None` s'y lit comme « jamais lue », donc comme la première à
     partir.
     """
-    ligne = _ligne(station)
+    ligne = _ligne(station, family)
     return None if ligne is None else time.time() - ligne[0]
 
 
-def read_count(station: str) -> int:
-    """Nombre de fois que la chronique a été demandée.
+def read_count(station: str, family: Family = CHRONICLES) -> int:
+    """Nombre de fois que la copie a été demandée.
 
     Ce que le journal d'usage ne peut pas dire : il enregistre le NOMBRE
     de stations d'une requête, pas leurs codes.
     """
-    ligne = _ligne(station)
+    ligne = _ligne(station, family)
     return 0 if ligne is None else ligne[1]
 
 
-def forget(station: str) -> None:
+def forget(station: str, family: Family = CHRONICLES) -> None:
     """Oublie une entrée du registre, une fois sa copie évincée.
 
     Sans cela le registre garderait la trace d'entrées qui n'existent
     plus, et son décompte cesserait de décrire le cache.
     """
-    _oublie_cle(_CHRONIQUE + station)
+    _oublie_cle(family.prefix + station)
 
 
 # ── Le second étage : les séries déjà agrégées ───────────────────────────────
@@ -511,8 +557,8 @@ def _temporaire(cible: Path) -> Path:
         f".{cible.name}.{os.getpid()}-{threading.get_ident()}.tmp")
 
 
-def cached_stations() -> list[str]:
-    """Les stations dont une copie locale existe, triées.
+def cached_stations(family: Family = CHRONICLES) -> list[str]:
+    """Les stations dont une copie locale existe dans la famille, triées.
 
     C'est l'ensemble de travail du service, et il se définit de lui-même :
     ce qui est là est ce que des gens ont demandé. Aucune liste de stations
@@ -524,12 +570,12 @@ def cached_stations() -> list[str]:
     # que d'un motif : un motif ne connaîtrait qu'un format à la fois, et
     # c'est exactement la copie d'un autre format qu'il faut voir ici.
     return sorted({_station_du_fichier(p)
-                   for p in chronicles_dir().iterdir()
+                   for p in family_dir(family).iterdir()
                    if not p.name.startswith(".")})
 
 
 def _station_du_fichier(chemin: Path) -> str:
-    """La station d'un fichier de chronique, quel que soit son format.
+    """La station d'un fichier de famille, quel que soit son format.
 
     Un code de station est alphanumérique, sans point : ce qui précède le
     premier point est donc la station, hier comme demain.
@@ -592,61 +638,67 @@ def evict(jours: float) -> dict:
         raise RegistreIndisponible(str(e)) from e
 
     seuil = jours * 86400
-    bilan = {"chroniques": 0, "series": 0, "place": 0}
-    familles = (("chroniques", chronicles_dir(), "*", ".parquet", _CHRONIQUE),
-                ("series", series_dir(), "*.parquet", ".parquet", _SERIE))
-    for nom, dossier, motif, suffixe, prefixe in familles:
-        for fichier in sorted(dossier.glob(motif)):
-            if fichier.name.startswith("."):       # un temporaire en cours
-                continue
-            entree = fichier.name.removesuffix(suffixe)
-            if prefixe == _CHRONIQUE:
-                station = _station_du_fichier(fichier)
-                if fichier != chronicle_path(station):
-                    # Format périmé : cette copie ne peut plus être servie,
-                    # donc la garder ne fait que prendre de la place. Elle
-                    # part sans attendre le délai de lecture.
-                    fichier.unlink(missing_ok=True)
-                    bilan[nom] += 1
-                    continue
-                entree = station
-            cle = prefixe + entree
-            ligne = _ligne_cle(cle)
-            quand = ligne[0] if ligne else fichier.stat().st_mtime
-            if time.time() - quand > seuil:
-                fichier.unlink(missing_ok=True)
-                _oublie_cle(cle)
-                bilan[nom] += 1
+    bilan = {**{f.name: 0 for f in FAMILIES}, "series": 0, "place": 0}
+    for fichier, nom, cle, perime in _fichiers():
+        if perime:
+            # Format périmé : cette copie ne peut plus être servie, donc la
+            # garder ne fait que prendre de la place. Elle part sans
+            # attendre le délai de lecture.
+            fichier.unlink(missing_ok=True)
+            bilan[nom] += 1
+            continue
+        ligne = _ligne_cle(cle)
+        quand = ligne[0] if ligne else fichier.stat().st_mtime
+        if time.time() - quand > seuil:
+            fichier.unlink(missing_ok=True)
+            _oublie_cle(cle)
+            bilan[nom] += 1
 
     _par_la_place(bilan)
     return bilan
 
 
-def _entrees() -> list[tuple[float, int, pathlib.Path, str]]:
+def _fichiers():
+    """Chaque fichier du cache, familles et séries : (fichier, nom dans le
+    bilan, clé de registre, format périmé).
+
+    Un seul parcours pour l'éviction par le temps et par la place, qui en
+    avaient chacune un, à tenir d'accord à chaque famille ajoutée. Une
+    copie de famille d'un format que le service ne sert plus est signalée
+    périmée : tout le dossier est parcouru, et non un motif, parce que
+    c'est justement la copie d'un autre format qu'il faut voir.
+    """
+    for famille in FAMILIES:
+        for fichier in sorted(family_dir(famille).iterdir()):
+            if fichier.name.startswith("."):       # un temporaire en cours
+                continue
+            station = _station_du_fichier(fichier)
+            yield (fichier, famille.name, famille.prefix + station,
+                   fichier != entry_path(station, famille))
+    for fichier in sorted(series_dir().glob("*.parquet")):
+        if fichier.name.startswith("."):
+            continue
+        yield (fichier, "series",
+               _SERIE + fichier.name.removesuffix(".parquet"), False)
+
+
+def _entrees() -> list[tuple[float, int, pathlib.Path, str, str]]:
     """Tout ce que le cache contient : (dernière lecture, taille, fichier,
-    clé de registre), pour les deux étages.
+    clé de registre, nom dans le bilan), familles et séries.
 
     La date est celle de la lecture quand le registre la connaît, sinon
     celle du fichier : même repli que l'éviction par le temps, et pour la
     même raison, on ne jette pas ce dont on ne sait rien.
     """
     out = []
-    for dossier, motif, suffixe, prefixe in (
-            (chronicles_dir(), "*", ".parquet", _CHRONIQUE),
-            (series_dir(), "*.parquet", ".parquet", _SERIE)):
-        for fichier in dossier.glob(motif):
-            if fichier.name.startswith("."):
-                continue
-            entree = fichier.name.removesuffix(suffixe)
-            if prefixe == _CHRONIQUE:
-                entree = _station_du_fichier(fichier)
-            ligne = _ligne_cle(prefixe + entree)
-            try:
-                taille = fichier.stat().st_size
-            except OSError:
-                continue
-            quand = ligne[0] if ligne else fichier.stat().st_mtime
-            out.append((quand, taille, fichier, prefixe + entree))
+    for fichier, nom, cle, _ in _fichiers():
+        ligne = _ligne_cle(cle)
+        try:
+            taille = fichier.stat().st_size
+        except OSError:
+            continue
+        quand = ligne[0] if ligne else fichier.stat().st_mtime
+        out.append((quand, taille, fichier, cle, nom))
     return out
 
 
@@ -662,14 +714,14 @@ def _par_la_place(bilan: dict) -> None:
     """
     plafond = MAX_GO * 1e9
     entrees = _entrees()
-    total = sum(taille for _, taille, _, _ in entrees)
+    total = sum(taille for _, taille, _, _, _ in entrees)
     if total <= plafond:
         return
-    for quand, taille, fichier, cle in sorted(entrees):
+    for quand, taille, fichier, cle, nom in sorted(entrees):
         if total <= plafond:
             break
         fichier.unlink(missing_ok=True)
         _oublie_cle(cle)
         total -= taille
         bilan["place"] += taille
-        bilan["chroniques" if cle.startswith(_CHRONIQUE) else "series"] += 1
+        bilan[nom] += 1
