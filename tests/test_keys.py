@@ -194,7 +194,9 @@ def test_le_plafond_zero_vaut_sans_limite(monkeypatch):
 
     monkeypatch.setattr(jobs, "PRIORITY_CARDS", 0)
     monkeypatch.setattr(jobs, "PRIORITY_STATIONS", 2)
-    fiches = ",".join(f"F{i:03d}" for i in range(300))
+    # Une fiche réelle répétée : des identifiants inventés seraient
+    # refusés avant le plafond, qui est ce que ce test regarde.
+    fiches = ",".join(["QA"] * 300)
     _st, cd = _parse_lists("F700000103", fiches, prio={"prefix": "abcd"})
     assert len(cd) == 300, "0 doit lever le plafond, pas le poser à zéro"
 

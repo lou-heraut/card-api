@@ -60,6 +60,12 @@ des deux endroits.
   qu'un client voit change : à publier avec la prochaine version.
   Détail : `dev/plans/2026-12-02_referential.md`, et pour la règle,
   `dev/decisions.md`.
+- **Une fiche inconnue est refusée d'emblée, en 422 (2026-12-02).** Elle
+  n'était découverte qu'après la lecture des chroniques, et rendue en
+  404, comme si aucune station n'avait de série. Le refus nomme les
+  identifiants proches (`QAA` : « proches : QA, QNA... »). Ce qu'un client
+  voit change, un code de retour : à publier avec la prochaine version.
+  Détail : `dev/messages/2026-11-11_makaho.md`, point 7.
 - **Le cache et le pool travaillent par familles de donnée source
   (2026-12-02),** la chronique et le référentiel, au lieu de la seule
   chronique. Rien ne change pour un client.

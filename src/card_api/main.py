@@ -15,6 +15,7 @@ par IP et journal d'usage anonymisé (usage.py).
 """
 
 import contextlib
+import difflib
 import hashlib
 import json
 import os
@@ -958,6 +959,27 @@ def _split(value) -> list[str]:
     return [s.strip() for s in value.split(",") if s.strip()]
 
 
+def _check_cards_known(cd):
+    """Une fiche inconnue est refusée AVANT toute lecture de chronique.
+
+    Elle n'était découverte qu'au moment du calcul, une fois les
+    chroniques lues : 228 relues pour rien dans le cas relevé par MAKAHO
+    (dev/messages/2026-11-11_makaho.md, point 7), puis un 404 qu'un client
+    ne distinguait pas de « aucune station n'a de série ». Le catalogue
+    est en mémoire, la question ne coûte rien.
+    """
+    meta_map = _card_meta_map()
+    inconnues = [c for c in cd if c not in meta_map]
+    if not inconnues:
+        return
+    proches = sorted({p for c in inconnues
+                      for p in difflib.get_close_matches(c, meta_map, n=3)})
+    indice = f" ; proches : {', '.join(proches)}" if proches else ""
+    raise HTTPException(
+        422, f"fiche inconnue : {', '.join(inconnues)}{indice}. Les "
+             "identifiants valides sont la colonne `id` de /v1/cards")
+
+
 def _check_cards_q(cd):
     meta_map = _card_meta_map()
     for c in cd:
@@ -1000,6 +1022,7 @@ def _parse_lists(stations, cards, prio=None):
                  f"total, de {jobs.SYNC_SERIES} séries (stations × fiches) "
                  f"ou de {jobs.SYNC_CARDS} fiches, la demande devient "
                  f"un job){hint}")
+    _check_cards_known(cd)
     _check_cards_q(cd)
     return st, cd
 

@@ -90,8 +90,10 @@ def test_la_periode_part_au_moteur_sans_pre_coupe(monkeypatch):
 def test_extract_errors():
     assert client.get("/v1/extract", params={
         "stations": "X0000000", "cards": "QA"}).status_code == 404
+    # une fiche inconnue est refusée d'emblée, et non plus en 404 après la
+    # lecture des chroniques (cf. test_une_fiche_inconnue_...)
     assert client.get("/v1/extract", params={
-        "stations": "K0550010", "cards": "FICHE_INEXISTANTE"}).status_code == 404
+        "stations": "K0550010", "cards": "FICHE_INEXISTANTE"}).status_code == 422
     # au-delà du plafond JOB (le plafond synchrone, lui, bascule en job)
     too_many = ",".join(f"K{i:07d}" for i in range(101))
     assert client.get("/v1/extract", params={
@@ -204,3 +206,23 @@ def test_extract_sampling_invalid():
     assert r.status_code == 422
     assert "preferred" in r.json()["detail"]
 
+
+
+def test_une_fiche_inconnue_est_refusee_avant_toute_lecture(monkeypatch):
+    """Relevé par MAKAHO (dev/messages/2026-11-11_makaho.md, point 7) :
+    une fiche inconnue n'était découverte qu'après la lecture des
+    chroniques, puis rendue en 404, indistinct de « aucune station n'a de
+    série ». Refusée d'emblée par les deux portes, avec les identifiants
+    proches quand il y en a."""
+    lues = []
+    monkeypatch.setattr(hubeau, "fetch_chronicle",
+                        lambda station, **kw: lues.append(station))
+    r = client.get("/v1/trend", params={
+        "stations": "K0550010", "cards": "QA,QAA"})
+    assert r.status_code == 422
+    detail = r.json()["detail"]
+    assert "QAA" in detail and "proches" in detail and "QA" in detail
+    r = client.post("/v1/jobs", json={
+        "endpoint": "extract", "stations": "K0550010", "cards": "XYZ"})
+    assert r.status_code == 422
+    assert lues == []

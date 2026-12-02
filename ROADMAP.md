@@ -19,23 +19,19 @@ des 11 et 12 novembre, dont les constats ont été vérifiés dans le code
 le 2026-12-02. À traiter dans cet ordre, avant la présentation du
 service de la semaine du 7 décembre :
 
-1. Le référentiel des stations (`stations_meta`) gardé en cache, pour
-   qu'une panne du référentiel Hub'Eau ne fasse plus tomber une tendance
-   déjà calculée (point 1 du 11, point 2 du 12), avec la superficie du
-   bassin, l'altitude et le reste de ce que Hub'Eau publie d'utile
-   (point 8 du 11). **En cours** : `dev/plans/2026-12-02_referential.md`.
-2. Une fiche inconnue refusée d'emblée en 422, avant toute lecture de
-   chronique (point 7 du 11).
-3. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12).
+1. Déployer avant la présentation ce qui a été livré pour MAKAHO (le
+   référentiel en cache, sa superficie, son altitude, la fiche inconnue
+   en 422 : `CHANGELOG.md`), puis rejouer en production la mesure de
+   MAKAHO : étape 5 de `dev/plans/2026-12-02_referential.md`, en cours.
+2. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12).
    C'est B2b de `dev/plans/2026-09-19_cache-followup.md`, écarté tant
    qu'aucun client ne s'en plaignait : MAKAHO s'en plaint. Mesurer
-   d'abord ce qui reste une fois le point 1 livré.
-4. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
+   d'abord ce qui reste une fois le point 1 déployé.
+3. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
    11). Mineur.
 
-Les points 1 et 2 changent ce qu'un client voit, ils partent ensemble
-dans une version. Les fiches d'un même indicateur à un paramètre près
-(point 3 du 12) relèvent de card.
+Les fiches d'un même indicateur à un paramètre près (point 3 du 12)
+relèvent de card.
 
 ## Une surveillance, plus tard et hors de card-api
 
