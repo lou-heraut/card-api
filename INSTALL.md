@@ -155,7 +155,9 @@ identifiants pérennes Software Heritage : `swh:1:rev:` suivi du hash du
 commit, parce que SWH calcule ses identifiants de révision comme git. Ils
 s'ouvrent directement (`https://archive.softwareheritage.org/swh:1:rev:...`)
 et sont citables tels quels, les trois dépôts y étant archivés depuis le
-2026-07-22.
+2026-07-22. card-api demande son archivage à chaque push, par un webhook
+GitHub vers `https://archive.softwareheritage.org/api/1/origin/save/webhook/github/`
+(réglages du dépôt, "Webhooks", événement push, contenu JSON).
 
 Le commit de card-api (`api_commit`) est celui du dossier où l'image a
 été construite, que `make refs` lit avec git. Il n'est publié que si
