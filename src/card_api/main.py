@@ -203,10 +203,16 @@ _D_MAX_AGE = (
     "Le défaut est publié par `/v1`, bloc `limits.cache`.")
 
 _D_STATIONS_META = (
-    "Joint sous `stations_meta` les fiches du référentiel Hub'Eau des "
-    "stations demandées (libellé, longitude, latitude...). Le résultat "
-    "devient autoportant : tracer une carte ne demande aucun fichier "
-    "local.")
+    "Joint sous `stations_meta` la fiche du référentiel Hub'Eau de chaque "
+    "station demandée, la station et son site réunis (libellé, position, "
+    "cours d'eau, superficie du bassin, altitude, influence, historique), "
+    "sous les noms de Hub'Eau. Le résultat devient autoportant : tracer "
+    "une carte ne demande aucun fichier local. Les fiches sont gardées "
+    "comme les chroniques, et `stations_meta_fetched_at` dit quand la plus "
+    "ancienne a été lue chez Hub'Eau. Si Hub'Eau ne répond pas, la "
+    "dernière copie est servie, datée, et une station sans fiche est "
+    "nommée dans `stations_meta_missing` : le calcul n'est jamais perdu "
+    "pour une fiche.")
 _D_ORIENT = ("Forme des tableaux rendus. `records` : liste d'objets, "
              "comme Hub'Eau. `columns` : {colonne: [valeurs]}, plus "
              "compact.")
@@ -1092,19 +1098,6 @@ def _journal_cache(brut):
             if c.get("actif") else {})
 
 
-def _stations_meta(st):
-    """Fiches du référentiel Hub'Eau des stations demandées, jointes
-    à la réponse sous 'stations_meta' : un résultat autoportant (une
-    carte ne demande aucun fichier local ni second appel)."""
-    try:
-        return hubeau.stations_referential(st)
-    except httpx.HTTPError as e:
-        raise HTTPException(
-            504, f"Hub'Eau ne répond pas ({type(e).__name__}) : "
-                 "réessayez dans quelques minutes",
-            headers={"Retry-After": "300"})
-
-
 # ── CSV : le tableur, sans perdre la provenance ────────────────────────
 #
 # Un CSV ne sait pas porter de bloc `versions`, de SWHID, d'empreinte ni
@@ -1550,7 +1543,8 @@ def _extract_result(request: Request, p: ExtractParams, rendu="json"):
         # Le référentiel couvre les stations DEMANDÉES, omises comprises :
         # c'est là qu'on lit pourquoi. Le libellé « échelle aval de Mâcon »
         # explique à lui seul qu'un limnimètre ne publie pas de débit.
-        out["stations_meta"] = _stations_meta(params["stations"])
+        out.update(pipeline.stations_meta(params["stations"],
+                                          params.get("max_age")))
     return out, brut["_extracted"]
 
 
@@ -1653,7 +1647,8 @@ def _trend_result(request: Request, p: TrendParams, rendu="json"):
                     omises=len(out["stations_omitted"]) or None,
                     **_journal_cache(brut))
     if params.get("stations_meta"):
-        out["stations_meta"] = _stations_meta(params["stations"])
+        out.update(pipeline.stations_meta(params["stations"],
+                                          params.get("max_age")))
     return out, brut["_trend"]
 
 
@@ -2092,8 +2087,8 @@ def health():
     n'importe quelle sonde. `disk` décrit le système de fichiers de la
     VM ENTIÈRE (partagé avec d'autres services : c'est la place
     restante qui borne les jobs, pas notre consommation) ; `data` est
-    l'empreinte propre de card-api (cache des chroniques, jobs,
-    journal). `pool` dit quand la tâche de fond qui rafraîchit et vide le
+    l'empreinte propre de card-api (cache des chroniques et du
+    référentiel, séries, jobs, journal). `pool` dit quand la tâche de fond qui rafraîchit et vide le
     cache a fini sa dernière passe, et avant quelle heure la suivante doit
     être finie (`next_pass_by`) : passé cette heure, elle est en retard."""
     d = cache.data_dir()
@@ -2107,6 +2102,8 @@ def health():
                  "free_gb": round(du.free / 1e9, 1)},
         "data": {"total_mb": _tree_mb(d),
                  "cache_mb": _tree_mb(cache.chronicles_dir()),
+                 "referential_mb": _tree_mb(
+                     cache.family_dir(cache.REFERENTIAL)),
                  "series_mb": _tree_mb(cache.series_dir()),
                  "jobs_mb": _tree_mb(d / "jobs")},
     }

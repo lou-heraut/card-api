@@ -149,10 +149,15 @@ Quelques paramètres méritent un mot :
   sautent d'eux-mêmes : un fichier enregistré sait toujours dire d'où il
   vient. Le nom proposé au téléchargement porte l'analyse,
   `card-api_trend_F700000103_QA-VCN10_AR1_2005-2026_ac9c7eed.csv`.
-- `stations_meta=true` joint les fiches du référentiel Hub'Eau des
-  stations demandées (libellé, coordonnées, état de service). Un résultat
-  devient autoportant : tracer une carte ne demande plus d'aller chercher
-  les positions ailleurs.
+- `stations_meta=true` joint la fiche du référentiel Hub'Eau de chaque
+  station demandée, la station et son site réunis : libellé, position,
+  commune, département et région, cours d'eau, superficie du bassin
+  versant, altitude, influence et régime, dates et commentaires
+  d'historique. Les champs gardent le nom que Hub'Eau leur donne, pour
+  qu'une jointure se fasse sans traduction. Un résultat devient
+  autoportant : tracer une carte ne demande plus d'aller chercher les
+  positions ailleurs. Voir plus bas ce qui se passe quand Hub'Eau ne
+  répond pas.
 
 ### Quand la demande part en file de calcul
 
@@ -209,6 +214,21 @@ en `404` plutôt que rendue vide, un résultat sans lignes se laissant lire
 comme un résultat. Et une panne Hub'Eau reste une erreur `504` : elle
 n'est jamais transformée en omission, sans quoi un incident passager
 produirait des résultats discrètement amputés.
+
+Le référentiel (`stations_meta`) suit la règle inverse, parce qu'il ne
+change aucun chiffre du résultat : une panne de Hub'Eau ne coûte jamais
+la réponse pour une fiche. Les fiches sont gardées comme les
+chroniques. Si Hub'Eau ne répond pas, la dernière copie est servie, et
+deux champs disent ce qu'on rend :
+
+- `stations_meta_fetched_at` : quand la plus ancienne fiche servie a été
+  lue chez Hub'Eau
+- `stations_meta_missing` : les stations sans fiche, avec `reason`, qui
+  vaut `unknown` quand Hub'Eau ne connaît pas le code et `unavailable`
+  quand Hub'Eau n'a pas répondu et qu'aucune copie n'existe
+
+Comme `stations_omitted`, `stations_meta_missing` est toujours présent
+quand `stations_meta=true`, vide quand tout va bien.
 
 L'information voyage dans toutes les représentations : bloc JSON, lignes
 `# station écartée` en tête des `.csv`, mention en clair dans

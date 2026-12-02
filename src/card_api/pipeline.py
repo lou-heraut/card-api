@@ -49,7 +49,7 @@ import pandas as pd
 import card
 from importlib.metadata import version as _pkg_version
 
-from . import cache, hubeau
+from . import cache, hubeau, usage
 from .serialize import serialize
 
 # La provenance de card ET du moteur vient de card, qui répond de
@@ -302,8 +302,8 @@ def rights():
     }
 
 
-def fetched_at(stations):
-    """Date de lecture des chroniques employées, la plus ancienne.
+def fetched_at(stations, family=cache.CHRONICLES):
+    """Date de lecture des copies employées, la plus ancienne.
 
     Hub'Eau révise ses données : sans cette date, deux résultats
     identiques en apparence ne sont pas comparables. On prend la plus
@@ -313,11 +313,83 @@ def fetched_at(stations):
     l'instant courant : la donnée a forcément été lue au plus tard
     maintenant, c'est une borne vraie, simplement moins précise.
     """
-    dates = [d for d in (cache.collected_at(s) for s in stations) if d]
+    dates = [d for d in (cache.collected_at(s, family) for s in stations)
+             if d]
     if dates:
         return min(dates)
     return (dt.datetime.now(dt.timezone.utc)
             .replace(microsecond=0).isoformat())
+
+
+def stations_meta(stations, max_age=None) -> dict:
+    """Le référentiel des stations demandées, à joindre à la réponse.
+
+    Les trois champs, présents ensemble dès que `stations_meta` est
+    demandé : `stations_meta`, une fiche par station connue, dans l'ordre
+    de la demande ; `stations_meta_fetched_at`, la lecture chez Hub'Eau de
+    la plus ancienne fiche servie ; `stations_meta_missing`, les stations
+    sans fiche et pourquoi, vide quand tout va bien.
+
+    Le référentiel ACCOMPAGNE le calcul, il ne le conditionne pas
+    (dev/decisions.md) : il ne change aucun chiffre du résultat, si bien
+    qu'une panne de Hub'Eau ne doit jamais coûter la réponse. Une fiche
+    assez fraîche se lit sur le disque ; sinon elle est relue chez
+    Hub'Eau ; et si Hub'Eau ne répond pas, la dernière copie est servie
+    quel que soit son âge, sa date le disant. C'est le contraire de la
+    règle des chroniques, qui ne servent jamais plus vieux que ce que le
+    client accepte, et il ne faut pas l'y étendre : une chronique trop
+    vieille changerait les chiffres.
+
+    Écrite une fois pour les deux portes : la réponse immédiate et la file
+    appelaient chacune le référentiel de leur côté.
+    """
+    demandees = list(dict.fromkeys(stations))
+    champs = hubeau.REFERENTIAL_FIELDS
+    fiches, a_lire = {}, []
+    for s in demandees:
+        fiche = (cache.load_referential(s, champs)
+                 if cache.is_fresh(s, max_age, cache.REFERENTIAL) else None)
+        if fiche is None:
+            a_lire.append(s)
+        else:
+            fiches[s] = fiche
+
+    panne = False
+    if a_lire:
+        try:
+            lues = hubeau.fetch_referential(a_lire)
+        except Exception as exc:
+            # TOUTE erreur, pas seulement une panne réseau : une réponse de
+            # Hub'Eau mal formée ne doit pas davantage coûter le calcul. Le
+            # journal la garde, sans quoi elle passerait inaperçue.
+            panne = True
+            lues = {}
+            usage.log_event("referential_unavailable", stations=len(a_lire),
+                            error=f"{type(exc).__name__}: {exc}")
+            for s in a_lire:
+                fiche = cache.load_referential(s, champs)
+                if fiche is not None:
+                    fiches[s] = fiche
+        for s, fiche in lues.items():
+            cache.store_referential(s, fiche)
+            fiches[s] = fiche
+
+    servies = [s for s in demandees if s in fiches]
+    for s in servies:
+        cache.mark_read(s, cache.REFERENTIAL)
+    return {
+        "stations_meta": [fiches[s] for s in servies],
+        "stations_meta_fetched_at": (fetched_at(servies, cache.REFERENTIAL)
+                                     if servies else None),
+        # `unknown` : Hub'Eau a répondu et ne connaît pas le code.
+        # `unavailable` : Hub'Eau n'a pas répondu, et aucune copie n'existe.
+        # L'absence ne se garde pas : un cache d'absence deviendrait faux le
+        # jour où Hub'Eau publierait la station.
+        "stations_meta_missing": [
+            {"code_station": s,
+             "reason": "unavailable" if panne else "unknown"}
+            for s in demandees if s not in fiches],
+    }
 
 
 # ── Paramètres : normalisés une fois, pour les deux portes ─────────────

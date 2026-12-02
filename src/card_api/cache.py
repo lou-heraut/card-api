@@ -82,7 +82,8 @@ c'est du gaspillage acceptable ; lire un fichier à moitié écrit ne l'est
 pas.
 
 **Des familles de donnée source.** La chronique est une famille : une
-copie par station, lue chez Hub'Eau, qui vieillit et se renouvelle. Tout
+copie par station, lue chez Hub'Eau, qui vieillit et se renouvelle. La
+fiche du référentiel des stations en est une autre. Tout
 ce qui vaut pour elle (les deux dates, la fraîcheur, l'ensemble de
 travail, l'éviction) s'écrit une fois pour toutes les familles, et une
 famille ne déclare que ce qui la distingue sur le disque (`Family`).
@@ -106,6 +107,7 @@ octets, soit moins d'un mégaoctet pour une vue MAKAHO entière.
 """
 
 import datetime as dt
+import json
 import os
 import pathlib
 import sqlite3
@@ -203,8 +205,17 @@ class Family:
 CHRONICLES = Family(name="chroniques", prefix="chronique:", format="v3",
                     suffix=".parquet")
 
+# La fiche du référentiel d'une station (station et site fusionnés), en
+# JSON : quelques dizaines de champs de types mêlés, listes comprises, et
+# aucune question d'exactitude des flottants comme pour une chronique. Une
+# fiche qui n'a pas exactement les champs attendus n'est pas servie
+# (`load_referential`), si bien qu'ajouter un champ ne demande pas de
+# toucher à cette marque.
+REFERENTIAL = Family(name="referentiel", prefix="referentiel:", format="v1",
+                     suffix=".json")
+
 # Toutes les familles, dans l'ordre où l'éviction les parcourt.
-FAMILIES = (CHRONICLES,)
+FAMILIES = (CHRONICLES, REFERENTIAL)
 
 # Le préfixe des chroniques sous son ancien nom, que les tests lisent.
 _CHRONIQUE = CHRONICLES.prefix
@@ -601,6 +612,58 @@ def store_chronicle(station: str, df: pd.DataFrame) -> None:
         # Même règle que pour les séries : ne pas pouvoir garder la copie
         # n'empêche pas de servir la chronique qu'on a déjà en mémoire.
         # Elle sera simplement retéléchargée la prochaine fois.
+        pass
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+# ── Les fiches du référentiel ────────────────────────────────────────────────
+
+def load_referential(station: str, fields) -> dict | None:
+    """La fiche gardée d'une station, quel que soit son âge, ou None.
+
+    L'âge ne se juge pas ici : `is_fresh` répond, et l'appelant peut
+    vouloir une copie trop vieille faute de mieux, quand Hub'Eau ne répond
+    pas. `fields` est la liste des champs que le service relaie
+    aujourd'hui : une fiche qui n'a pas exactement ceux-là a été écrite
+    sous une autre liste, et vaut une absence, comme une chronique dont
+    les colonnes ont changé. Un fichier illisible vaut une absence et part.
+    """
+    p = entry_path(station, REFERENTIAL)
+    try:
+        if not p.exists():
+            return None
+        fiche = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return None
+    if not isinstance(fiche, dict) or set(fiche) != set(fields):
+        return None
+    return fiche
+
+
+def store_referential(station: str, fiche: dict) -> None:
+    """Garde la fiche d'une station, de façon atomique.
+
+    Ne note AUCUNE lecture : le pool passe par ici pour renouveler, et
+    c'est la demande qui marque ce qu'elle sert (`mark_read`). Ne pas
+    pouvoir écrire n'empêche pas de servir la fiche qu'on a en mémoire.
+    """
+    tmp = None
+    try:
+        cible = entry_path(station, REFERENTIAL)
+        tmp = _temporaire(cible)
+        tmp.write_text(json.dumps(fiche, ensure_ascii=False),
+                       encoding="utf-8")
+        os.replace(tmp, cible)
+    except Exception:
         pass
     finally:
         if tmp is not None:

@@ -143,17 +143,17 @@ def test_stations_meta_couvre_les_omises():
 
     def faux_referentiel(codes):
         appels["codes"] = list(codes)
-        return [{"code_station": c} for c in codes]
+        return {c: {"code_station": c} for c in codes}
 
     import card_api.main as m
-    original = m.hubeau.stations_referential
-    m.hubeau.stations_referential = faux_referentiel
+    original = m.hubeau.fetch_referential
+    m.hubeau.fetch_referential = faux_referentiel
     try:
         body = client.get("/v1/extract", params={
             "stations": AVEC_MUETTE, "cards": "QA",
             "stations_meta": "true"}).json()
     finally:
-        m.hubeau.stations_referential = original
+        m.hubeau.fetch_referential = original
     assert "X0000001" in appels["codes"]
     assert {s["code_station"] for s in body["stations_meta"]} \
         == set(body["stations_requested"])

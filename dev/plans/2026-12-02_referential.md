@@ -9,8 +9,8 @@
 > |---------------------------------------------|-----------------------|
 > | 1. les décisions dans `dev/decisions.md`    | **fait** le 2026-12-02 |
 > | 2. le cache et le pool par familles         | **fait** le 2026-12-02 |
-> | 3. la famille des fiches de station         | à faire               |
-> | 4. les champs de la fiche                   | à faire, une question |
+> | 3. la famille des fiches de station         | **fait** le 2026-12-02 |
+> | 4. les champs de la fiche                   | reste le Lambert 93   |
 > | 5. livrer, puis mesurer en production       | à faire               |
 
 # Le référentiel des stations en cache
@@ -85,6 +85,17 @@ seul parcours (`cache._fichiers`).
   pool renouvelle les fiches sans marquer de lecture ; l'éviction les
   ramasse.
 
+Fait le 2026-12-02 (`tests/test_referential.py`, et un test live sur la
+Tardes à Évaux-les-Bains : 850 km², 324 m). La liste de champs de
+l'étape 4 est déjà en place (`hubeau.STATION_FIELDS`, `SITE_FIELDS`),
+37 champs lus avec `fields=` pour ne rapatrier qu'eux. Une fiche gardée
+qui n'a pas exactement ces champs vaut une absence : changer la liste ne
+demande pas de toucher à la marque de format. Six tests existants
+simulaient l'ancien appel ou comparaient la forme exacte d'un bilan ou
+de `/v1/health` : ils suivent, sans rien perdre de ce qu'ils vérifient.
+Dans `make stats`, la famille s'appelle « référentiel », le mot
+« fiches » y désignant déjà les fiches CARD.
+
 ## 4. Les champs de la fiche
 
 Principe arrêté avec l'utilisateur le 2026-12-02 : relayer tout ce qui
@@ -135,13 +146,20 @@ débits, à confirmer), les codes de lois statistiques, la finalité, le
 statut et le type du site, le tronçon et l'entité hydrographique (le
 cours d'eau, redit).
 
-**Question ouverte, les Lambert.** Hub'Eau donne `coordonnee_x_station`
-et `coordonnee_y_station` dans le système que dit `code_projection`, et
-ce système n'est pas le même partout : 227 stations du RRSE en code 26,
-dont les valeurs sont celles du Lambert 93, et `O347000101` (le Tarn à
-Saint-Victor-et-Melvieu) en code 5, y = 1 896 653, qui ressemble au
-Lambert II étendu. Relayés tels quels, ils tendent le piège qu'on veut
-éviter. À trancher avec l'utilisateur avant l'étape 4.
+**Les Lambert, tranché le 2026-12-02.** Hub'Eau donne
+`coordonnee_x_station` et `coordonnee_y_station` dans le système que dit
+`code_projection`, et ce système n'est pas le même partout : 227 stations
+du RRSE en code 26, dont les valeurs sont celles du Lambert 93, et
+`O347000101` (le Tarn à Saint-Victor-et-Melvieu) en code 5,
+y = 1 896 653, qui ressemble au Lambert II étendu. Relayés tels quels,
+ils tendent le piège des conversions. Décision : la longitude et la
+latitude restent relayées (Leaflet, MAKAHO), et le service ajoute
+`x_lambert93` et `y_lambert93`, CALCULÉS depuis elles (noms anglais,
+puisque le service les produit), pour les scientifiques qui veulent du
+Lambert traçable. Les x et y bruts de Hub'Eau ne sont pas relayés.
+Reste à faire : la formule de l'IGN, vérifiée par un test contre les
+227 valeurs Lambert 93 de Hub'Eau, puis la décision « ce que la fiche
+relaie » dans `dev/decisions.md`.
 
 ## 5. Livrer, puis mesurer
 

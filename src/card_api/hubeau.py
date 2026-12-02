@@ -253,17 +253,95 @@ def fetch_chronicle(station: str, refresh: bool = False,
     return df
 
 
-def stations_referential(codes: list[str]) -> list[dict]:
-    """Fiches du référentiel (libellé, position...) d'une liste de
-    codes, par paquets de 100 (plafond de taille Hub'Eau)."""
-    out = []
-    for i in range(0, len(codes), 100):
-        out += search_stations(code=",".join(codes[i:i + 100]), size=100)
-    return out
+# ── Le référentiel des stations ──────────────────────────────────────────────
+
+# Combien de codes un appel au référentiel porte au plus : le plafond de
+# taille d'une page Hub'Eau. C'est aussi la taille d'un lot quand le pool
+# renouvelle les fiches.
+REFERENTIAL_BATCH = 100
+
+# Les champs relayés sous `stations_meta`, sous le nom que leur donne
+# Hub'Eau (règle des colonnes relayées, dev/decisions.md). La liste est
+# DÉCLARÉE, et non « tout ce que Hub'Eau publie » : un champ qu'il ajoute
+# ou renomme ne change pas la réponse sans commit, et chacun se décrit.
+# Ce qui a été retenu, écarté, et pourquoi :
+# dev/plans/2026-12-02_referential.md (étape 4).
+STATION_FIELDS = (
+    # identité
+    "code_station", "libelle_station", "type_station", "code_site",
+    "libelle_site",
+    # position, et l'administratif qui épargne une jointure
+    "longitude_station", "latitude_station", "code_commune_station",
+    "libelle_commune", "code_departement", "libelle_departement",
+    "code_region", "libelle_region",
+    # rivière
+    "code_cours_eau", "libelle_cours_eau", "uri_cours_eau",
+    # influence et régime
+    "influence_locale_station", "commentaire_influence_locale_station",
+    "code_regime_station",
+    # histoire
+    "en_service", "date_ouverture_station", "date_fermeture_station",
+    "commentaire_station", "descriptif_station",
+    # qualité, réseaux, mise à jour de la fiche
+    "qualification_donnees_station", "code_sandre_reseau_station",
+    "date_maj_station",
+)
+# Ceux du SITE : la superficie du bassin et l'altitude sont des données du
+# site, et un site peut porter plusieurs stations. Aucun ne porte le nom
+# d'un champ de station, si bien que la fiche fusionnée reste plate.
+SITE_FIELDS = (
+    "code_zone_hydro_site", "surface_bv", "altitude_site",
+    "code_systeme_alti_site", "influence_generale_site",
+    "commentaire_influence_generale_site", "premier_mois_annee_hydro_site",
+    "premier_mois_etiage_site", "commentaire_site", "date_maj_site",
+)
+REFERENTIAL_FIELDS = STATION_FIELDS + SITE_FIELDS
+
+
+def fetch_referential(codes: list[str]) -> dict[str, dict]:
+    """Les fiches du référentiel des stations demandées, par code.
+
+    Une fiche réunit la station et son site, lus au même moment, par lots
+    de `REFERENTIAL_BATCH` : un appel à `referentiel/stations`, puis un à
+    `referentiel/sites` pour les sites trouvés.
+
+    Un code que Hub'Eau ne connaît pas, ou qui n'a pas la forme d'un code,
+    est absent du résultat. Une panne lève une exception (après les
+    réessais de `_get_retry`) : servir une copie plus ancienne est la
+    décision de l'appelant, pas d'un client réseau. Ne touche pas au
+    disque, qui appartient à `cache.py`.
+    """
+    codes = [c for c in codes if _STATION_RE.match(c)]
+    fiches = {}
+    with httpx.Client(timeout=30) as client:
+        for i in range(0, len(codes), REFERENTIAL_BATCH):
+            lot = codes[i:i + REFERENTIAL_BATCH]
+            stations = _get_retry(client, f"{BASE}/referentiel/stations", {
+                "code_station": ",".join(lot), "size": REFERENTIAL_BATCH,
+                "fields": ",".join(STATION_FIELDS),
+            }).json().get("data") or []
+            codes_site = sorted({s["code_site"] for s in stations
+                                 if s.get("code_site")})
+            sites = {}
+            if codes_site:
+                lus = _get_retry(client, f"{BASE}/referentiel/sites", {
+                    "code_site": ",".join(codes_site),
+                    "size": REFERENTIAL_BATCH,
+                    "fields": ",".join(("code_site",) + SITE_FIELDS),
+                }).json().get("data") or []
+                sites = {s["code_site"]: s for s in lus}
+            for s in stations:
+                site = sites.get(s.get("code_site"), {})
+                fiches[s["code_station"]] = {
+                    **{k: s.get(k) for k in STATION_FIELDS},
+                    **{k: site.get(k) for k in SITE_FIELDS},
+                }
+    return fiches
 
 
 def search_stations(libelle=None, code=None, departement=None, size=20):
-    """Recherche dans le référentiel des stations hydrométriques."""
+    """Recherche dans le référentiel des stations hydrométriques, pour
+    `/v1/stations` : en direct, puisque c'est une recherche."""
     params = {"size": min(int(size), 100),
               "fields": ("code_station,libelle_station,code_departement,"
                          "en_service,date_ouverture_station,"

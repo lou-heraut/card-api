@@ -68,7 +68,8 @@ def test_l_eviction_efface_ce_que_personne_ne_lit_plus():
     _lu_il_y_a(cache._CHRONIQUE, "VIEILLE0", 120)
     _lu_il_y_a(cache._CHRONIQUE, "RECENTE0", 2)
 
-    assert cache.evict(90) == {"chroniques": 1, "series": 0, "place": 0}
+    assert cache.evict(90) == {"chroniques": 1, "referentiel": 0,
+                               "series": 0, "place": 0}
     assert not cache.chronicle_path("VIEILLE0").exists()
     assert cache.chronicle_path("RECENTE0").exists()
     # le registre suit : il cesserait sinon de décrire le cache
@@ -82,7 +83,8 @@ def test_l_eviction_ramasse_les_series_aussi():
     _serie("vieille-serie")
     _serie("recente-serie")
     _lu_il_y_a(cache._SERIE, "vieille-serie", 120)
-    assert cache.evict(90) == {"chroniques": 0, "series": 1, "place": 0}
+    assert cache.evict(90) == {"chroniques": 0, "referentiel": 0,
+                               "series": 1, "place": 0}
     assert not cache.series_path("vieille-serie").exists()
     assert cache.series_path("recente-serie").exists()
 
@@ -94,7 +96,8 @@ def test_sans_date_de_lecture_on_se_rabat_sur_le_fichier():
     _copie("TOUTNEUF", age_jours=0)
     _copie("ANCIENNE", age_jours=200)
     assert cache.last_read("TOUTNEUF") is None       # jamais marquée
-    assert cache.evict(90) == {"chroniques": 1, "series": 0, "place": 0}
+    assert cache.evict(90) == {"chroniques": 1, "referentiel": 0,
+                               "series": 0, "place": 0}
     assert cache.chronicle_path("TOUTNEUF").exists()
     assert not cache.chronicle_path("ANCIENNE").exists()
 

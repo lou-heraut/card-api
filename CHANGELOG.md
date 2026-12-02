@@ -41,6 +41,27 @@ des deux endroits.
 
 ## Non publié
 
+### Modifié
+
+- **Le référentiel des stations est gardé en cache, et ne fait plus
+  tomber une réponse (2026-12-02).** `stations_meta` partait chez Hub'Eau
+  à chaque demande, après le calcul, et une lenteur du référentiel
+  rendait un 504 qui jetait la tendance calculée (deux chargements de
+  MAKAHO sur treize le 2026-11-12). Les fiches sont désormais gardées
+  comme les chroniques, renouvelées par le pool, évincées par la même
+  règle. Quand Hub'Eau ne répond pas, la dernière copie est servie,
+  datée par `stations_meta_fetched_at`, et une station sans fiche est
+  nommée dans `stations_meta_missing`. Chaque fiche réunit désormais la
+  station et son site : superficie du bassin, altitude, cours d'eau,
+  influence, régime, historique, commune, département et région, 37
+  champs au lieu de 7. `/v1/health` gagne `data.referential_mb`. Ce
+  qu'un client voit change : à publier avec la prochaine version.
+  Détail : `dev/plans/2026-12-02_referential.md`, et pour la règle,
+  `dev/decisions.md`.
+- **Le cache et le pool travaillent par familles de donnée source
+  (2026-12-02),** la chronique et le référentiel, au lieu de la seule
+  chronique. Rien ne change pour un client.
+
 ### Corrigé
 
 - **Trois erreurs visibles relevées par MAKAHO (2026-12-02).** Deux

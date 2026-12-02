@@ -202,18 +202,22 @@ def test_job_validation_and_unknown():
 
 def test_stations_meta_joined_sync_and_job(monkeypatch):
     """stations_meta=true joint les fiches du référentiel Hub'Eau au
-    résultat, en synchrone comme en job : résultat autoportant."""
-    def fake_ref(libelle=None, code=None, departement=None, size=20):
-        return [{"code_station": c, "longitude_station": 1.0,
-                 "latitude_station": 45.0} for c in code.split(",")]
-    monkeypatch.setattr(hubeau, "search_stations", fake_ref)
+    résultat, en synchrone comme en job : résultat autoportant. Les deux
+    portes rendent les trois mêmes champs."""
+    def fake_ref(codes):
+        return {c: {"code_station": c, "longitude_station": 1.0,
+                    "latitude_station": 45.0} for c in codes}
+    monkeypatch.setattr(hubeau, "fetch_referential", fake_ref)
 
     params = {"stations": "K0550010,F7000001", "cards": "QA"}
     r = client.get("/v1/extract", params={**params, "stations_meta": "true"})
     assert {s["code_station"] for s in r.json()["stations_meta"]} \
         == {"K0550010", "F7000001"}
-    assert "stations_meta" not in client.get("/v1/extract",
-                                             params=params).json()
+    assert r.json()["stations_meta_missing"] == []
+    assert r.json()["stations_meta_fetched_at"]
+    sans = client.get("/v1/extract", params=params).json()
+    assert not {"stations_meta", "stations_meta_fetched_at",
+                "stations_meta_missing"} & set(sans)
 
     r = client.post("/v1/jobs", json={"endpoint": "trend",
                                       "stations_meta": True, **params})
@@ -222,6 +226,8 @@ def test_stations_meta_joined_sync_and_job(monkeypatch):
     body = client.get(f"/v1/jobs/{jid}/result").json()
     assert {s["code_station"] for s in body["stations_meta"]} \
         == {"K0550010", "F7000001"}
+    assert body["stations_meta_missing"] == []
+    assert body["stations_meta_fetched_at"]
     assert body["job"]["params"]["stations_meta"] is True    # provenance
 
 
@@ -250,8 +256,8 @@ def test_health_reports_queue_disk_and_data():
     # Ensemble EXACT, et c'est le but : un champ ajouté à une réponse est
     # un changement de contrat, donc une version à couper. Ce test l'a
     # rattrapé quand `series_mb` est arrivé.
-    assert set(body["data"]) == {"total_mb", "cache_mb", "series_mb",
-                                 "jobs_mb"}
+    assert set(body["data"]) == {"total_mb", "cache_mb", "referential_mb",
+                                 "series_mb", "jobs_mb"}
     assert body["data"]["total_mb"] >= body["data"]["jobs_mb"]
 
 

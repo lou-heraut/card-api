@@ -23,3 +23,15 @@ def test_live_extract_austerlitz(tmp_path, monkeypatch):
     qa = r.json()["data"]["QA"]
     values = [row["QA"] for row in qa if row["QA"] is not None]
     assert values and all(50 < v < 2000 for v in values)   # la Seine à Paris, m3/s
+
+
+def test_live_referentiel_station_et_site():
+    """La Tardes à Évaux-les-Bains : la superficie et l'altitude du site
+    que MAKAHO 1.0.0 affichait, lues avec la station (relevé du
+    2026-11-11, dev/messages/2026-11-11_makaho.md)."""
+    from card_api import hubeau
+
+    f = hubeau.fetch_referential(["K518302002"])["K518302002"]
+    assert set(f) == set(hubeau.REFERENTIAL_FIELDS)
+    assert (f["surface_bv"], f["altitude_site"]) == (850.0, 324.0)
+    assert f["libelle_cours_eau"] == "la Tardes"

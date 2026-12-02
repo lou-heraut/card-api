@@ -142,7 +142,18 @@ def _renouvellements():
     return (
         (cache.CHRONICLES, 1,
          lambda lot: hubeau.fetch_chronicle(lot[0], refresh=True)),
+        (cache.REFERENTIAL, hubeau.REFERENTIAL_BATCH, _relire_referentiel),
     )
+
+
+def _relire_referentiel(lot):
+    """Un lot de fiches relu chez Hub'Eau et gardé, sans marquer de lecture.
+
+    Une station que Hub'Eau ne connaît plus garde sa copie : elle sortira
+    par l'éviction quand plus personne ne la demandera.
+    """
+    for code, fiche in hubeau.fetch_referential(lot).items():
+        cache.store_referential(code, fiche)
 
 
 def passe(espacement: float | None = None) -> dict:

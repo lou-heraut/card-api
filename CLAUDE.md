@@ -46,7 +46,10 @@ src/card_api/
                ailleurs. Porte la clé du second étage de cache (`cle_serie`) :
                tout paramètre ajouté à l'extraction y entre le même jour.
                `extraction()` calcule les manquants en un seul appel groupé
-               et recolle dans l'ordre trié du moteur.
+               et recolle dans l'ordre trié du moteur. `stations_meta()` est
+               la seule lecture du référentiel : il ne fait JAMAIS tomber
+               une réponse (copie datée), règle à ne pas étendre aux
+               chroniques.
   main.py      les routes. Une représentation = une URL, jamais un paramètre
                `format` ; les `.csv` portent leur provenance en lignes `#` ;
                paramètres déclarés une fois (`TrendParams`, `ExtractParams`).
@@ -64,7 +67,8 @@ src/card_api/
                en file puis répondre en direct : c'est voulu.
   hubeau.py    le client Hub'Eau. Colonne `code_station`, le nom de la
                source. L'empreinte hache aussi le NOM des colonnes.
-  cache.py     le disque, et son seul propriétaire. Deux dates à ne jamais
+  cache.py     le disque, et son seul propriétaire, par familles de donnée
+               source (chroniques, référentiel) plus les séries. Deux dates à ne jamais
                confondre : la collecte (fraîcheur) et la dernière lecture
                (éviction). Une DEMANDE marque la lecture, un rafraîchissement
                jamais. Le cache accélère, il ne doit jamais être une

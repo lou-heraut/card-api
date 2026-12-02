@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from . import cache, hubeau, usage
+from . import cache, usage
 
 # Plafonds et réglages d'exploitation (surchager dans .env)
 # DEUX seuils de stations, parce que deux coûts très différents se
@@ -327,5 +327,5 @@ def _execute(job: dict, progress) -> dict:
     out["ltp_seed"] = pipeline.LTP_SEED if p.get("mk") == "LTP" else None
     if p.get("stations_meta"):
         progress(total, total, "référentiel stations")
-        out["stations_meta"] = hubeau.stations_referential(p["stations"])
+        out.update(pipeline.stations_meta(p["stations"], p.get("max_age")))
     return out, brut.get("_cache") or {}

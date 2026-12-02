@@ -25,7 +25,7 @@ from collections import Counter
 from datetime import date, timedelta
 
 from . import jobs
-from .cache import chronicles_dir, data_dir, series_dir
+from .cache import REFERENTIAL, chronicles_dir, data_dir, family_dir, series_dir
 
 SPARK = "▁▂▃▄▅▆▇█"
 SHADE = "·░▒▓█"
@@ -326,8 +326,9 @@ def _jobs_box(entries):
     lines.append(f"disque {du.used / du.total:.0%} "
                  f"({du.free / 1e9:.0f} Go libres)")
     lines.append(f"cache  chroniques {_fmt_size(_dir_size(chronicles_dir()))}"
-                 f" · séries {_fmt_size(_dir_size(series_dir()))}"
-                 f" · résultats {_fmt_size(_dir_size(jobs.jobs_dir()))}")
+                 f" · référentiel {_fmt_size(_dir_size(family_dir(REFERENTIAL)))}"
+                 f" · séries {_fmt_size(_dir_size(series_dir()))}")
+    lines.append(f"       résultats {_fmt_size(_dir_size(jobs.jobs_dir()))}")
 
     # La dernière passe du pool. TOUJOURS une ligne : un pool qui ne tourne
     # pas est exactement ce qu'on veut voir, et son silence se lirait sinon
@@ -342,11 +343,22 @@ def _jobs_box(entries):
                      f" · {derniere.get('echecs', 0)} échecs")
         place = derniere.get("place", 0)
         lines.append(f"évincé {derniere.get('chroniques', 0)} chroniques"
+                     f" · {derniere.get('referentiel', 0)} fiches réf."
                      f" · {derniere.get('series', 0)} séries"
                      + (f" · {_fmt_size(place)} rendus (plafond de place)"
                         if place else ""))
     else:
         lines.append("pool   aucune passe journalisée")
+
+    # Le référentiel servi sans Hub'Eau : la réponse est partie, avec une
+    # copie datée ou une station nommée sans fiche. Rien n'a échoué pour le
+    # client, d'où une ligne seulement quand c'est arrivé.
+    pannes = [e for e in entries
+              if e.get("event") == "referential_unavailable"]
+    if pannes:
+        quand = pannes[-1].get("ts", "?")[5:16].replace("T", " ")
+        lines.append(f"référ. {len(pannes)} lectures sans Hub'Eau"
+                     f" · dernière {quand}")
     return _box("file de calcul", lines)
 
 
