@@ -604,7 +604,8 @@ chantiers ; ils sont réunis ici le 2026-11-06.
   `codemeta.json` ; **pas de dépôt Zenodo**, choix de l'utilisateur
   (2026-07-18). Les trois dépôts sont archivés sur Software Heritage
   depuis le 2026-07-22, et SWH revisite seul ensuite, à son propre
-  rythme. Depuis le 2026-12-03, un webhook GitHub de card-api demande
-  l'archivage à chaque push (SWH en crée au plus une demande par heure,
-  d'après le code de swh-web), pour que l'`api_swhid` que chaque
-  réponse publie résolve sans attendre une revisite.
+  rythme. Depuis le 2026-12-03, un webhook GitHub sur chacun des trois
+  dépôts demande l'archivage à chaque push (SWH en programme au plus une
+  visite par heure : une seconde demande attend l'heure suivante), pour
+  que les SWHID que chaque réponse publie (`api_swhid`, `card_swhid`,
+  `stase_swhid`) résolvent sans attendre une revisite.
