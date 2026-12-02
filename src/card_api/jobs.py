@@ -57,7 +57,11 @@ from . import cache, usage
 # 25 ms par station (relire la chronique et la signer, ce que le cache ne
 # supprime pas, l'empreinte entrant dans sa clé) plus 5 ms par série
 # demandée (relire la série agrégée). Mesuré : 5,7 s pour 200 stations et
-# une fiche, 7,7 s pour 200 stations et trois fiches.
+# une fiche, 7,7 s pour 200 stations et trois fiches. Depuis le
+# 2026-12-03, une station dont les séries sont gardées ne relit plus sa
+# chronique (`pipeline._deja_servies`) : le premier terme disparaît, et
+# les deux bornes restent ce qu'elles sont tant qu'aucune mesure ne dit
+# de les bouger.
 #
 # D'où DEUX bornes et non une, parce que deux termes très différents
 # composent le coût. Le plafond de stations seul aurait ouvert un pire cas

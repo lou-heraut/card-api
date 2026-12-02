@@ -1,5 +1,6 @@
-> **Statut : terminé le 2026-11-09.** Chaque chantier est livré ou
-> refermé, son état dans le tableau ci-dessous. Ce qui restait du cache
+> **Statut : terminé le 2026-11-09,** B2b rouvert et livré le 2026-12-03.
+> Chaque chantier est livré ou refermé, son état dans le tableau
+> ci-dessous. Ce qui restait du cache
 > APRÈS que `dev/plans/2026-09-18_cache.md` a été entièrement livré
 > (service 0.5.0 à 0.8.0, moteur 0.6.5). Il ne redit rien de ce document : les
 > mesures qui ont commandé l'architecture, la règle de la clé et ce qui a
@@ -11,7 +12,7 @@
 > |-------------------------------------|----------------------------------------------------|
 > | B1, évincer par la place            | **livré** le 2026-09-19                            |
 > | B2a, les chroniques en Parquet      | **livré**, card-api 0.8.0                          |
-> | B2b, ne plus relire la chronique    | **non retenu** le 2026-11-05, rouvrable sur mesure |
+> | B2b, ne plus relire la chronique    | **livré** le 2026-12-03, rouvert par MAKAHO        |
 > | B3, faire surveiller le pool        | **livré** le 2026-11-09                            |
 > | B4, l'indépendance par station      | **refermé**, c'est une propriété du moteur         |
 > | B5, le plafond des demandes à froid | **livré** le 2026-11-06, en production le 11-09  |
@@ -157,6 +158,46 @@ en cache) ne justifie pas un état dérivé qui peut diverger du fichier tant
 qu'aucun client réel n'a montré que ~3 s le gêne. À rouvrir si les durées
 de production, lues dans `make stats` une fois MAKAHO branché, le
 demandent.
+
+**Rouvert et livré le 2026-12-03.** MAKAHO s'en est plaint
+(`dev/messages/2026-11-12_makaho.md`, point 1) : 2,3 s par clic sur le
+RRSE tout en cache, mesuré à nouveau en production avec la 0.10.0.
+Profil local d'une tendance QA tout en cache sur 51 stations du RRSE,
+même ordre que celui de septembre :
+
+```
+relire les chroniques et les signer   45 %   ~3 ms + ~3 ms par station
+relire les séries gardées             25 %
+la tendance (stase)                   25 %
+mettre en forme                        5 %
+```
+
+Sur une telle demande, la chronique ne sert qu'à son empreinte (dans
+la clé des séries) et à vérifier la période. Ce qui a levé l'objection
+du 2026-11-05 : l'empreinte s'écrit dans le PIED du fichier Parquet,
+la zone de métadonnées qui se lit sans les données (0,07 ms), par la
+même écriture que les données. Elle ne peut donc pas diverger d'elles,
+et ce n'est pas l'état dérivé gardé à côté que la règle ci-dessous
+refuse. La période n'a pas à être revérifiée : une série n'est rangée
+que pour une station retenue sur la même empreinte et la même période,
+toutes deux dans sa clé. Le raisonnement complet est dans
+`pipeline._deja_servies`.
+
+- Une station est servie sans relecture quand sa copie est fraîche,
+  signée de la version courante, et que chaque série demandée est
+  gardée. Les autres passent par le chemin complet, station par station.
+- Une série vue puis disparue à la relecture fait reprendre la demande
+  par le chemin complet (`_SerieDisparue`).
+- Une copie sans empreinte (toutes celles d'avant le 2026-12-03) reste
+  servie par le chemin complet, et le pool la renouvelle une fois, même
+  fraîche, comme une copie d'un format périmé (`pool._signee`). En
+  production, cela fait relire chaque chronique chez Hub'Eau une fois,
+  étalé sur la première passe après le déploiement.
+
+Mesuré en local sur les mêmes 51 stations : de 0,71 s à 0,30 s. Le
+temps de lecture des chroniques a disparu, et choisir les stations sûres
+coûte 0,02 s. La tendance devient le plus gros terme, la moitié du reste.
+La mesure de production reste à faire après le déploiement (`ROADMAP.md`).
 
 ## B3. Faire surveiller le pool
 
@@ -353,4 +394,5 @@ lecture empêcherait toute entrée de sortir.
 - **Ne pas** faire évincer le cache par un pourcentage de place disponible
   (cf. B1) : il se déclencherait pour une raison qui ne le regarde pas.
 - **Ne pas** enregistrer d'état dérivé à côté d'un fichier sans un moyen de
-  détecter qu'il a divergé (cf. B2b).
+  détecter qu'il a divergé (cf. B2b). L'empreinte d'une chronique va DANS
+  son fichier, écrite par la même écriture que les données.

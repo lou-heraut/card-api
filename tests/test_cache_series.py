@@ -22,8 +22,11 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from card_api import cache, pipeline
+from card_api import cache, hubeau, pipeline
 from card_api.main import app
+
+# Le vrai client, retenu avant que `hubeau_simule` ne le remplace.
+_VRAI_CLIENT = hubeau.fetch_chronicle
 
 # Une fiche à fenêtre ADAPTATIVE, et c'est délibéré. `QA` déclare `09-01`
 # et sa fenêtre préférée est `09-01` : l'absence de paramètre et
@@ -329,3 +332,129 @@ def test_la_bascule_de_moyenne_mobile_change_la_cle(monkeypatch):
     normale = pipeline.cle_serie(**BASE)
     monkeypatch.setenv("CARD_ROLL_COMPAT", "rcpp")
     assert pipeline.cle_serie(**BASE) != normale
+
+
+# ── Tout en cache, aucune chronique relue (B2b, 2026-12-03) ──────────────────
+
+@pytest.fixture
+def gardees(monkeypatch, hubeau_simule):
+    """Des chroniques GARDÉES sur le disque, signées comme au
+    téléchargement, et servies par le vrai client.
+
+    `hubeau_simule` ne garde rien : avec lui, chaque demande passe par le
+    chemin complet, et le chemin sans relecture ne serait jamais essayé.
+    Hub'Eau n'est jamais joint : un appel ferait échouer le test.
+    """
+    monkeypatch.setattr(pipeline, "BUILD_ID", "construction-1")
+    monkeypatch.setattr(pipeline, "SERIES_CACHE", True)
+
+    def garde(station, signee=True):
+        df = hubeau_simule(station)
+        cache.store_chronicle(station, df,
+                              hubeau.fingerprint(df) if signee else None)
+
+    def injoignable(url, params):
+        raise AssertionError(f"Hub'Eau joint : {params}")
+
+    monkeypatch.setattr(hubeau, "fetch_chronicle", _VRAI_CLIENT)
+    monkeypatch.setattr(hubeau, "_fetch_all", injoignable)
+    return garde
+
+
+@pytest.fixture
+def relues(monkeypatch):
+    """Les chroniques relues sur le disque, dans l'ordre."""
+    vues = []
+    vrai = cache.load_chronicle
+
+    def espion(station):
+        vues.append(station)
+        return vrai(station)
+
+    monkeypatch.setattr(cache, "load_chronicle", espion)
+    return vues
+
+
+def test_tout_en_cache_aucune_chronique_n_est_relue(gardees, relues):
+    """**Le gain, et ce qui le rend sûr.**
+
+    La seconde demande prend les empreintes dans le pied des fichiers et
+    ne relit aucune chronique. Si l'empreinte du pied différait de celle
+    du chemin complet, les clés des séries différeraient, rien ne serait
+    trouvé et les chroniques seraient relues : ce test le verrait. La
+    réponse doit être celle du chemin complet, provenance comprise.
+    """
+    for s in ("K0550010", "F7000001"):
+        gardees(s)
+    p = {"stations": "K0550010,F7000001", "cards": FICHE, "series": "true"}
+
+    froid = client.get("/v1/trend", params=p).json()     # calcule et range
+    assert sorted(relues) == ["F7000001", "K0550010"]
+    relues.clear()
+    chaud = client.get("/v1/trend", params=p).json()     # rien à relire
+
+    assert relues == []
+    for bloc in ("data", "series", "meta", "stations", "stations_omitted",
+                 "data_fingerprint", "data_fetched_at"):
+        assert chaud[bloc] == froid[bloc], bloc
+    assert cache.read_count("K0550010") == 2          # la lecture est notée
+
+
+def test_seule_une_station_sans_serie_relit_sa_chronique(gardees, relues):
+    """Ajouter une station à une carte ne fait relire que la sienne."""
+    for s in ("K0550010", "F7000001"):
+        gardees(s)
+    client.get("/v1/extract", params={"stations": "K0550010",
+                                      "cards": "QA"})
+    relues.clear()
+    r = client.get("/v1/extract", params={"stations": "K0550010,F7000001",
+                                          "cards": "QA"})
+    assert r.status_code == 200
+    assert relues == ["F7000001"]
+
+
+def test_une_copie_sans_empreinte_reste_servie(gardees, relues):
+    """Une copie d'avant le 2026-12-03 n'a pas d'empreinte dans son pied :
+    elle est relue et signée à chaque demande, comme avant, jusqu'à ce que
+    le pool la réécrive. Même réponse, même empreinte que signée."""
+    gardees("K0550010", signee=False)
+    p = {"stations": "K0550010", "cards": "QA"}
+    un = client.get("/v1/trend", params=p).json()
+    deux = client.get("/v1/trend", params=p).json()
+    assert relues == ["K0550010", "K0550010"]
+    assert deux["data"] == un["data"]
+
+    gardees("K0550010")                                 # la même, signée
+    trois = client.get("/v1/trend", params=p).json()
+    assert relues == ["K0550010", "K0550010"]           # plus relue
+    assert trois["data_fingerprint"] == un["data_fingerprint"]
+    assert trois["data"] == un["data"]
+
+
+def test_une_serie_disparue_en_route_ne_fausse_rien(gardees, relues,
+                                                    monkeypatch):
+    """Une série vue présente, puis absente à la relecture (évincée, ou
+    fichier abîmé) : la chronique de sa station n'a pas été lue, rien ne
+    permet de la calculer. La demande reprend par le chemin complet."""
+    for s in ("K0550010", "F7000001"):
+        gardees(s)
+    p = {"stations": "K0550010,F7000001", "cards": FICHE}
+    avant = client.get("/v1/trend", params=p).json()
+    relues.clear()
+
+    vrai, perdues = cache.load_series, []
+
+    def evincee_une_fois(cle):
+        if not perdues and "K0550010" in cle:
+            perdues.append(cle)
+            return None
+        return vrai(cle)
+
+    monkeypatch.setattr(cache, "load_series", evincee_une_fois)
+    apres = client.get("/v1/trend", params=p)
+
+    assert apres.status_code == 200
+    assert perdues                                  # la course a eu lieu
+    assert sorted(relues) == ["F7000001", "K0550010"]   # chemin complet
+    for bloc in ("data", "meta", "data_fingerprint"):
+        assert apres.json()[bloc] == avant[bloc], bloc

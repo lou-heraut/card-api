@@ -609,8 +609,8 @@ def _limits():
                     "job (202 + ticket). Chacun borne un coût mesuré : les "
                     "stations À TÉLÉCHARGER (une chronique coûte bien "
                     "plus à rapatrier qu'à calculer), les "
-                    "stations au total (relire et signer chaque chronique, "
-                    "ce qu'aucun cache ne supprime), et les séries, soit "
+                    "stations au total (même tout en cache, chacune a "
+                    "ses séries à relire), et les séries, soit "
                     "stations × fiches.",
         },
         "job": {"stations": jobs.JOB_STATIONS, "cards": jobs.JOB_CARDS,

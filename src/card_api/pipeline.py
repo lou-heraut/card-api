@@ -456,10 +456,14 @@ class RienACalculer(ValueError):
     """Toutes les stations écartées. `main.py` en fait un 404."""
 
 
-def chroniques(stations, start, end, progress=None, max_age=None):
+def chroniques(stations, start, end, progress=None, max_age=None,
+               sures=None):
     """Les chroniques utilisables, et le compte rendu de ce qui a sauté.
 
-    Rend (data, empreintes, retenues, omises). Les chroniques sont
+    Rend (data, empreintes, retenues, omises). `sures` vient de
+    `_deja_servies` : ces stations sont retenues avec leur empreinte, sans
+    que leur chronique soit relue, et `data` ne contient que les autres
+    (None s'il n'y en a aucune). Les chroniques sont
     transmises ENTIÈRES : la période est un paramètre du moteur, pas un
     découpage du service (cf. `compute`). L'empreinte porte donc, elle
     aussi, sur la chronique entière : la période demandée figure déjà
@@ -482,11 +486,21 @@ def chroniques(stations, start, end, progress=None, max_age=None):
     fabriquerait des résultats silencieusement plus petits les jours de
     panne, ce qu'aucun lecteur ne remarquerait.
     """
+    sures = sures or {}
     frames, empreintes, retenues, omises = [], {}, [], []
     total = len(stations)
     for i, s in enumerate(stations):
         if progress:
             progress(i, total, f"chronique {s}")
+        if s in sures:
+            # Lue comme on la lirait, sans ses données : la lecture est
+            # notée, l'empreinte vient du pied du fichier. La période n'a
+            # pas à être vérifiée, la série gardée en répond (cf.
+            # `_deja_servies`).
+            cache.mark_read(s)
+            empreintes[s] = sures[s]
+            retenues.append(s)
+            continue
         try:
             df = hubeau.fetch_chronicle(s, max_age=max_age)
         except hubeau.StationInconnue as e:
@@ -513,7 +527,7 @@ def chroniques(stations, start, end, progress=None, max_age=None):
             continue
         retenues.append(s)
         frames.append(df)
-    if not frames:
+    if not retenues:
         # Toutes omises : il n'y a rien à calculer. Un 200 portant zéro
         # ligne serait un mensonge poli, du genre qu'un script avale sans
         # broncher. On refuse en nommant chaque station et son motif.
@@ -522,8 +536,51 @@ def chroniques(stations, start, end, progress=None, max_age=None):
         raise RienACalculer(
             f"aucune des {total} stations demandées n'a de série "
             f"exploitable : {detail}")
-    return (pd.concat(frames, ignore_index=True),
-            empreintes, retenues, omises)
+    # None plutôt qu'un cadre vide quand tout est servi du cache : un
+    # calcul qui le recevrait par erreur échouerait bruyamment au lieu de
+    # rendre un résultat vide.
+    data = pd.concat(frames, ignore_index=True) if frames else None
+    return data, empreintes, retenues, omises
+
+
+def _deja_servies(params: dict) -> dict:
+    """Les stations dont la demande n'a pas à relire la chronique, avec
+    leur empreinte : `{station: empreinte}`.
+
+    Sur une demande tout en cache, relire et signer chaque chronique
+    était le plus gros terme (mesuré le 2026-12-03, 45 % d'une tendance
+    QA, `dev/plans/2026-09-19_cache-followup.md`, B2b), alors qu'elle n'y
+    sert qu'à deux choses : son empreinte, qui entre dans la clé des
+    séries, et la vérification qu'elle a des mesures dans la période.
+
+    Une station est sûre quand sa copie est assez fraîche pour la
+    demande, que son pied porte une empreinte de la version courante, et
+    que CHAQUE série demandée est gardée sous la clé faite de cette
+    empreinte. La période se vérifie alors d'elle-même : une série n'est
+    rangée que pour une station retenue sur la même donnée (l'empreinte)
+    et la même période (`start` et `end`, dans la clé), et la
+    vérification ne dépend que de ces deux-là.
+
+    Rien n'est sûr quand le second étage est éteint : il n'y a pas de
+    séries gardées, donc rien qui réponde de la période.
+    """
+    if BUILD_ID is None or not SERIES_CACHE:
+        return {}
+    sures = {}
+    for s in params["stations"]:
+        empreinte = hubeau.stored_fingerprint(s)
+        if empreinte is None or not cache.is_fresh(s, params.get("max_age")):
+            continue
+        if all(cache.series_path(cle_serie(
+                s, empreinte, f, params["start"], params["end"],
+                params.get("sampling"), BUILD_ID)).exists()
+               for f in params["cards"]):
+            sures[s] = empreinte
+    return sures
+
+
+class _SerieDisparue(RuntimeError):
+    """Une série vue par `_deja_servies` manquait à la relecture."""
 
 
 def _extrait(data, fiches, params):
@@ -551,7 +608,7 @@ def _extrait(data, fiches, params):
     return out, res["meta"]
 
 
-def extraction(data, retenues, empreintes, params):
+def extraction(data, retenues, empreintes, params, sures=()):
     """Les séries extraites, servies par le second étage de cache.
 
     Rend `(données par fiche, méta, compteurs)`. L'agrégation était
@@ -559,10 +616,11 @@ def extraction(data, retenues, empreintes, params):
     sémaphore : mesuré à l'échelle d'une vue MAKAHO de 200 stations, 2,4 s
     pour `QA` et 35 s pour `dtLF`.
 
-    Ce que le cache ne fait PAS disparaître : la lecture des chroniques et
-    leur empreinte, 4,9 s pour 200 stations, puisque l'empreinte est un
-    ingrédient de la clé. Le second étage supprime le calcul, pas la
-    lecture de la source.
+    Les stations `sures` (cf. `_deja_servies`) ne sont pas dans `data` :
+    leurs séries doivent toutes se relire. Si l'une manque (évincée, ou
+    fichier abîmé, entre la vérification et la relecture), rien ne
+    permettrait de la calculer : `_SerieDisparue` fait reprendre la
+    demande par le chemin complet.
 
     Les garanties sur lesquelles tout repose sont mesurées, pas supposées
     (cf. `dev/plans/2026-09-18_cache.md`, A5) : la série d'une station est la
@@ -595,6 +653,8 @@ def extraction(data, retenues, empreintes, params):
     for (st, f), cle in cles.items():
         deja = cache.load_series(cle)
         if deja is None:
+            if st in sures:
+                raise _SerieDisparue(cle)
             manquants.setdefault(f, []).append(st)
         else:
             parts[(st, f)] = deja
@@ -710,11 +770,23 @@ def compute(params: dict, progress=None, verrou=None) -> dict:
     les appelants ont besoin (`_extracted`, `_trend`, `_empreintes`),
     préfixés d'un souligné : ils ne partent pas chez l'utilisateur, c'est
     l'appelant qui les retire.
+
+    Une station dont tout est déjà en cache n'a pas sa chronique relue
+    (`_deja_servies`). Si l'une de ses séries a disparu en route, la
+    demande reprend par le chemin complet, qui ne suppose rien : un cas
+    rare, qui coûte du temps et jamais la justesse.
     """
+    try:
+        return _compute(params, progress, verrou, _deja_servies(params))
+    except _SerieDisparue:
+        return _compute(params, progress, verrou, {})
+
+
+def _compute(params: dict, progress, verrou, sures: dict) -> dict:
     st, cd = params["stations"], params["cards"]
     data, empreintes, retenues, omises = chroniques(
         st, params["start"], params["end"], progress,
-        max_age=params.get("max_age"))
+        max_age=params.get("max_age"), sures=sures)
 
     total = len(st)
     if progress:
@@ -722,7 +794,7 @@ def compute(params: dict, progress=None, verrou=None) -> dict:
     ctx = verrou if verrou is not None else _sans_verrou()
     with ctx:
         extracted, meta, etage2 = extraction(data, retenues, empreintes,
-                                             params)
+                                             params, sures)
         tr = None
         if params.get("endpoint") == "trend":
             if progress:

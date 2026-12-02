@@ -145,6 +145,57 @@ def test_l_empreinte_survit_a_l_aller_retour_par_le_cache(monkeypatch,
     assert relu.equals(frais)
 
 
+def test_le_pied_porte_l_empreinte_qu_on_recalculerait(monkeypatch,
+                                                       tmp_path):
+    """**Ce sur quoi repose une demande tout en cache.**
+
+    Elle ne relit plus la chronique : elle prend l'empreinte écrite dans
+    le pied du fichier au téléchargement (`pipeline._deja_servies`). Si
+    celle-ci différait de l'empreinte de la chronique relue, la même
+    donnée porterait deux empreintes selon le chemin, et deux clés de
+    série : le défaut corrigé le 2026-09-19 reviendrait par une autre
+    porte. On passe par le vrai téléchargement, valeurs absentes et
+    flottants quelconques compris.
+    """
+    monkeypatch.setenv("CARD_API_DATA", str(tmp_path))
+    from card_api import hubeau
+
+    rng = np.random.default_rng(1)
+    dates = pd.date_range("1970-01-01", periods=20_000, freq="D")
+    lignes = [{"code_station": "K0550010",
+               "date_obs_elab": d.strftime("%Y-%m-%d"),
+               "resultat_obs_elab": None if i % 97 == 0 else float(v)}
+              for i, (d, v) in enumerate(
+                  zip(dates, rng.lognormal(8, 1.2, len(dates))))]
+    monkeypatch.setattr(hubeau, "_fetch_all", lambda url, params: lignes)
+
+    servie = hubeau.fetch_chronicle("K0550010")
+    gardee = hubeau.stored_fingerprint("K0550010")
+
+    assert gardee is not None
+    assert gardee == hubeau.fingerprint(servie)
+    assert gardee == hubeau.fingerprint(cache.load_chronicle("K0550010"))
+
+
+def test_une_empreinte_d_une_autre_version_est_ignoree(monkeypatch,
+                                                       tmp_path):
+    """Si l'algorithme change, son préfixe change (`FINGERPRINT_VERSION`) :
+    l'empreinte gardée n'est plus servie, et la demande relit et signe."""
+    monkeypatch.setenv("CARD_API_DATA", str(tmp_path))
+    from card_api import hubeau
+
+    df = pd.DataFrame({"code_station": "K0550010",
+                       "date": pd.date_range("2020-01-01", periods=3),
+                       "Q": [1.0, 2.0, 3.0]})
+    cache.store_chronicle("K0550010", df, hubeau.fingerprint(df))
+    assert hubeau.stored_fingerprint("K0550010") == hubeau.fingerprint(df)
+
+    monkeypatch.setattr(hubeau, "FINGERPRINT_VERSION", "v9")
+    assert hubeau.stored_fingerprint("K0550010") is None
+    cache.store_chronicle("K0550011", df)                  # sans empreinte
+    assert cache.chronicle_fingerprint("K0550011") is None
+
+
 def test_le_registre_avance_la_date_et_compte_les_lectures(monkeypatch,
                                                           tmp_path):
     """Trois faits par entrée, dont deux qu'un fichier seul ne porterait pas.

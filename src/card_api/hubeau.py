@@ -146,6 +146,25 @@ def fingerprint(df: pd.DataFrame) -> str:
     return f"{FINGERPRINT_VERSION}:{h.hexdigest()}"
 
 
+def stored_fingerprint(station: str) -> str | None:
+    """L'empreinte que la copie en cache porte dans son pied, sans relire
+    la chronique, ou None.
+
+    Écrite au téléchargement sur la chronique même qu'on garde, elle vaut
+    celle qu'on recalculerait en la relisant : Parquet rend le cadre à
+    l'identique (B2a de `dev/plans/2026-09-19_cache-followup.md`), ce que
+    `tests/test_cache.py` vérifie sur le pied lui-même. Une empreinte
+    d'une autre version de l'algorithme est ignorée : la demande relit et
+    signe, et le pool réécrit la copie.
+    """
+    if not _STATION_RE.match(station):
+        return None
+    e = cache.chronicle_fingerprint(station)
+    if e is None or not e.startswith(f"{FINGERPRINT_VERSION}:"):
+        return None
+    return e
+
+
 def combine_fingerprints(par_station: dict) -> str:
     """Empreinte d'un lot de chroniques, indépendante de l'ordre de
     demande : c'est l'ensemble des données qui compte, pas la façon dont
@@ -243,7 +262,7 @@ def fetch_chronicle(station: str, refresh: bool = False,
             f"{jours.max():%Y-%m-%d}. Choisir pour vous serait un "
             f"arbitrage. Donnez un code de station : "
             f"/v1/stations?code={station}")
-    cache.store_chronicle(station, df)
+    cache.store_chronicle(station, df, fingerprint(df))
     if not refresh:
         # Une entrée téléchargée POUR quelqu'un vient d'être demandée :
         # sans ce marquage elle passerait pour jamais lue et sortirait du

@@ -117,6 +117,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 # Âge maximal accepté par défaut pour une copie, en JOURS, comme le
 # paramètre de requête qui peut l'écraser : une seule unité sur tout le
@@ -552,6 +554,26 @@ def load_chronicle(station: str) -> pd.DataFrame | None:
     return df
 
 
+# La clé de l'empreinte dans le pied d'une copie de chronique.
+_EMPREINTE = b"card_api.fingerprint"
+
+
+def chronicle_fingerprint(station: str) -> str | None:
+    """L'empreinte écrite dans le pied de la copie, SANS lire ses données.
+
+    Mesuré le 2026-12-03 : 0,07 ms, contre 3 ms pour relire la chronique
+    et 3 ms pour la signer. `None` quand la copie manque, est illisible,
+    ou a été écrite sans empreinte. Ne juge ni la fraîcheur (`is_fresh`)
+    ni la version de l'algorithme (`hubeau.stored_fingerprint`).
+    """
+    try:
+        pied = pq.read_schema(chronicle_path(station)).metadata or {}
+    except Exception:
+        return None
+    valeur = pied.get(_EMPREINTE)
+    return valeur.decode() if valeur else None
+
+
 def _temporaire(cible: Path) -> Path:
     """Le fichier temporaire d'une écriture atomique, dans le MÊME dossier
     que sa cible : un renommage ne traverse pas deux systèmes de fichiers.
@@ -594,19 +616,32 @@ def _station_du_fichier(chemin: Path) -> str:
     return chemin.name.split(".")[0]
 
 
-def store_chronicle(station: str, df: pd.DataFrame) -> None:
+def store_chronicle(station: str, df: pd.DataFrame,
+                    empreinte: str | None = None) -> None:
     """Écrit une chronique en cache, de façon atomique.
 
     Le temporaire est dans le MÊME dossier que sa cible, sans quoi le
-    renommage ne serait plus atomique (deux systèmes de fichiers). La
-    compression est demandée explicitement : pandas la déduit sinon du
-    suffixe, que le nom temporaire n'a pas.
+    renommage ne serait plus atomique (deux systèmes de fichiers).
+
+    `empreinte`, celle de `hubeau.fingerprint`, s'écrit dans le PIED du
+    fichier Parquet, la zone de métadonnées qui se lit sans lire les
+    données (`chronicle_fingerprint`). Elle part dans la même écriture
+    que les données, si bien qu'elle ne peut pas diverger d'elles : un
+    fichier qui change est un fichier réécrit, empreinte comprise. C'est
+    ce qui la distingue d'un état dérivé gardé À CÔTÉ du fichier, que
+    `dev/plans/2026-09-19_cache-followup.md` (B2b) refusait.
     """
     tmp = None
     try:
         cible = chronicle_path(station)
         tmp = _temporaire(cible)
-        df.to_parquet(tmp, index=False)
+        # Ce que fait `df.to_parquet(index=False)`, plus le pied.
+        table = pa.Table.from_pandas(df, preserve_index=False)
+        if empreinte is not None:
+            table = table.replace_schema_metadata(
+                {**(table.schema.metadata or {}),
+                 _EMPREINTE: empreinte.encode()})
+        pq.write_table(table, tmp)
         os.replace(tmp, cible)
     except Exception:
         # Même règle que pour les séries : ne pas pouvoir garder la copie

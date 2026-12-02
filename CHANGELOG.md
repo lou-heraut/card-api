@@ -41,6 +41,20 @@ des deux endroits.
 
 ## Non publié
 
+### Modifié
+
+- **Une demande tout en cache ne relit plus les chroniques
+  (2026-12-03).** Leur relecture et leur signature faisaient près de la
+  moitié du temps d'une tendance dont les séries sont déjà gardées :
+  2,3 s par clic pour MAKAHO sur le RRSE. L'empreinte de chaque
+  chronique est désormais écrite dans le pied de son fichier au
+  téléchargement, et lue sans les données. En local, une tendance QA
+  tout en cache sur 51 stations passe de 0,71 s à 0,30 s. Rien ne change
+  pour un client : mêmes réponses, mêmes empreintes. Au premier passage
+  après le déploiement, le pool relit une fois chez Hub'Eau chaque
+  chronique écrite sans empreinte. Détail :
+  `dev/plans/2026-09-19_cache-followup.md`, B2b.
+
 ## 0.10.0 (2026-12-02)
 
 ### Modifié

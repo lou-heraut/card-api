@@ -46,7 +46,10 @@ src/card_api/
                ailleurs. Porte la clé du second étage de cache (`cle_serie`) :
                tout paramètre ajouté à l'extraction y entre le même jour.
                `extraction()` calcule les manquants en un seul appel groupé
-               et recolle dans l'ordre trié du moteur. `stations_meta()` est
+               et recolle dans l'ordre trié du moteur. Une station dont
+               toutes les séries sont gardées ne relit pas sa chronique
+               (`_deja_servies`) : l'empreinte vient du pied du fichier,
+               et doit rester celle de la chronique relue (test_cache.py). `stations_meta()` est
                la seule lecture du référentiel : il ne fait JAMAIS tomber
                une réponse (copie datée), règle à ne pas étendre aux
                chroniques.

@@ -27,11 +27,18 @@ BRUT = [{"code_station": "K0550010", "date_obs_elab": "1990-01-01",
          "resultat_obs_elab": 272000.0}]
 
 
-def _copie(station, age_jours=0.0):
-    """Une chronique en cache, dont la COLLECTE date de `age_jours`."""
+def _copie(station, age_jours=0.0, signee=True):
+    """Une chronique en cache, dont la COLLECTE date de `age_jours`.
+
+    Signée comme le client l'écrit : une copie sans empreinte dans son
+    pied est renouvelée quel que soit son âge (`pool._signee`).
+    """
+    df = pd.DataFrame({"code_station": station,
+                       "date": pd.to_datetime(["1990-01-01"]),
+                       "Q": [272.0]})
+    cache.store_chronicle(station, df,
+                          hubeau.fingerprint(df) if signee else None)
     f = cache.chronicle_path(station)
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_bytes(b"x")
     quand = time.time() - age_jours * 86400
     os.utime(f, (quand, quand))
     return f
@@ -113,6 +120,23 @@ def test_le_pool_rafraichit_ce_qui_vieillit_et_rien_d_autre(monkeypatch):
     # la vieille a été réécrite, donc sa collecte est de maintenant
     assert cache.is_fresh("K0550010", 0.01)
     assert not cache.is_fresh("K0550011", 0.01)
+
+
+def test_le_pool_renouvelle_une_copie_sans_empreinte(monkeypatch):
+    """Une copie écrite sans empreinte (avant le 2026-12-03) se sert, mais
+    chaque demande doit la relire et la signer. Le pool la renouvelle une
+    fois, même fraîche, comme une copie d'un format périmé, et elle
+    revient signée."""
+    monkeypatch.setattr(cache, "MAX_AGE_DAYS", 30)
+    monkeypatch.setattr(pool, "EVICTION_JOURS", 10_000)
+    _copie("K0550010", age_jours=1, signee=False)
+    _copie("K0550011", age_jours=1)
+    assert hubeau.stored_fingerprint("K0550010") is None
+
+    bilan = pool.passe(espacement=0)
+    assert bilan["candidates"] == 1 and bilan["rafraichies"] == 1
+    assert hubeau.stored_fingerprint("K0550010") is not None
+    assert not cache.is_fresh("K0550011", 0.01)         # laissée
 
 
 @pytest.mark.parametrize("accepte", [30, 60])

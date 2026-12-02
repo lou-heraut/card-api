@@ -156,6 +156,17 @@ def _relire_referentiel(lot):
         cache.store_referential(code, fiche)
 
 
+def _signee(station: str, famille) -> bool:
+    """Une chronique sans empreinte dans son pied est renouvelée, même
+    fraîche, comme une copie d'un format périmé : écrite avant le
+    2026-12-03 ou par une autre version de l'empreinte. Une demande la
+    sert quand même, mais doit la relire et la signer chaque fois
+    (`pipeline._deja_servies`). Le renouvellement la réécrit signée, une
+    fois."""
+    return (famille is not cache.CHRONICLES
+            or hubeau.stored_fingerprint(station) is not None)
+
+
 def passe(espacement: float | None = None) -> dict:
     """Une passe complète : évincer, puis rafraîchir en s'étalant.
 
@@ -177,7 +188,8 @@ def passe(espacement: float | None = None) -> dict:
     lots = []
     for famille, taille, relire in _renouvellements():
         a_faire = [s for s in cache.cached_stations(famille)
-                   if not cache.is_fresh(s, seuil_jours(), famille)]
+                   if not cache.is_fresh(s, seuil_jours(), famille)
+                   or not _signee(s, famille)]
         lots += [(relire, a_faire[i:i + taille])
                  for i in range(0, len(a_faire), taille)]
     if espacement is None:
