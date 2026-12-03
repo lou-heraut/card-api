@@ -30,6 +30,11 @@ numéro, un client n'a aucun moyen de désigner la rupture, ni de dire
 contre quelle forme du service il a écrit son code. Le reste du temps,
 laisser le numéro en place est le bon comportement, pas un oubli.
 
+**Quel chiffre ?** Depuis la 1.0.0 (2026-12-03), SemVer au sens strict.
+Un changement qui peut casser un client écrit contre la version
+précédente, ou le tromper sans qu'il le voie, passe au numéro majeur.
+Un ajout passe au mineur, une correction au correctif.
+
 `python scripts/set_version.py --etat` donne les faits (dernier tag,
 commits depuis, entrées non publiées) sans rien décider. La même commande
 existe dans card et dans stase, où la règle est plus exigeante puisqu'on
@@ -40,6 +45,15 @@ Rien n'est recopié ici : une information recopiée finit par mentir à un
 des deux endroits.
 
 ## Non publié
+
+## 1.0.0 (2026-12-03)
+
+### Modifié
+
+- **Le contrat est déclaré stable (2026-12-03).** Rien ne change dans
+  les réponses, sauf le numéro. Désormais, un changement qui peut casser
+  un client passe au numéro majeur (doctrine en tête de ce fichier). Le
+  pourquoi : `dev/decisions.md`, "Exploitation, diffusion et versions".
 
 ### Documentation
 

@@ -16,16 +16,17 @@ est, ne pas le redire ici.
 
 Ce que MAKAHO demande au service est dans `dev/messages/`, deux messages
 des 11 et 12 novembre, dont les constats ont été vérifiés dans le code
-le 2026-12-02. Il en reste un, mineur, pour après la présentation : les
-plafonds d'une clé de priorité, que rien ne publie (point 2 du 11).
+le 2026-12-02. Il en reste un, mineur : les plafonds d'une clé de
+priorité, que rien ne publie (point 2 du 11).
 
 Les fiches d'un même indicateur à un paramètre près (point 3 du 12)
 relèvent de card.
 
 ## La présentation de la semaine du 7 décembre
 
-Décidé le 2026-12-03 : le service est présenté tel qu'il est déployé ce
-jour-là, en 0.11.0, sans rien de neuf d'ici là.
+Décidé le 2026-12-03 : le service est présenté en 1.0.0, son contrat
+déclaré stable (`dev/decisions.md`, "Exploitation, diffusion et
+versions"). Le déploiement de la 1.0.0 reste à faire (`make update`).
 
 À préparer avec l'utilisateur, à partir du 2026-12-03. Le public est
 fait de chercheurs, et le but est d'abord de leur faire comprendre ce

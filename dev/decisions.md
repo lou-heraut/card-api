@@ -592,12 +592,15 @@ chantiers ; ils sont réunis ici le 2026-11-06.
   les versions sont des engagements** : `FINGERPRINT_VERSION`
   s'incrémente à tout changement du calcul d'empreinte, et un renommage
   de colonne devient une rupture d'API.
-- **Pas de 1.0.0 tant que le contrat mûrit** (2026-11-10). Pour SemVer,
-  1.0.0 promet une API stable. En 0.x, le service s'engage à numéroter
-  chaque changement qu'un client voit, pas encore à ne plus en faire. Son
-  seul client, MAKAHO-next, ne l'a pas encore éprouvé : à reconsidérer
-  quand le chantier M1 aura tourné sur le contrat, ou quand d'autres
-  clients s'en serviront.
+- **1.0.0 le 2026-12-03 : le contrat est déclaré stable.** Le repère du
+  2026-11-10 attendait, pour y passer, que MAKAHO-next éprouve le
+  contrat. Son client a tourné dessus le 2026-11-11, en accès public et
+  avec sa clé (`dev/messages/2026-11-11_makaho.md`, "Pour information"),
+  et ses demandes de fond sont livrées (0.10.0, 0.11.0). Ce qui reste
+  prévu ajoute sans rien retirer. Le service est présenté aux chercheurs
+  la semaine du 7 décembre, et MAKAHO, son premier client, en sera sans
+  doute le plus gros.
+  Depuis, SemVer au sens strict (en tête de `CHANGELOG.md`).
 - **Pas de sauvegarde du volume** (écartée le 2026-07-22) : les clés sont
   réémissibles, les jobs éphémères, le journal petit.
 - **Citer passe par Software Heritage et HAL**, avec `CITATION.cff` et
