@@ -200,7 +200,8 @@ appel  stations_meta  durée  ce qui s'est passé
   l'image entrant dans leur clé (non vérifié). Une fois par
   déploiement.
 - Le plancher de 2,3 s reste entier. Le référentiel n'y était pour
-  rien : c'est le point suivant de `ROADMAP.md`.
+  rien. Il tombe à 0,8 s avec la 0.11.0, mesuré le 2026-12-03
+  (`2026-09-19_cache-followup.md`, B2b).
 
 ## Questions laissées pour plus tard
 

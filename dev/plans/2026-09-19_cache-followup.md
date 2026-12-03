@@ -200,7 +200,33 @@ coûte 0,02 s. La tendance devient le plus gros terme, la moitié du reste,
 et d'après le profil la moitié de la tendance passe dans `_complete_grid`
 de stase (à confirmer). S'il faut un jour descendre encore, la piste est
 là, par un message à stase.
-La mesure de production reste à faire après le déploiement (`ROADMAP.md`).
+
+**Mesuré en production le 2026-12-03,** la 0.11.0 déployée et la
+première passe du pool finie (`/v1/health`). Mêmes conditions que la
+mesure de la 0.10.0 (`dev/plans/2026-12-02_referential.md`, étape 5) :
+`/v1/trend`, QA, les 228 stations du RRSE, `sampling=preferred`, avec
+la clé MAKAHO et par son client, depuis le poste de l'utilisateur, six
+appels à la suite :
+
+```
+appel  stations_meta  0.10.0   0.11.0
+1      sans           9,4 s    7,1 s
+2      sans           2,4 s    1,3 s
+3      avec           6,5 s    1,0 s
+4      avec           2,4 s    0,9 s
+5      avec           2,2 s    0,9 s
+6      sans           2,3 s    0,8 s
+```
+
+- Le plancher passe de 2,3 s à 0,8 ou 0,9 s par clic, avec ou sans le
+  référentiel. Aucune fiche manquante.
+- Le premier appel recalcule les séries. L'identité de l'image entre
+  dans leur clé (`pipeline.BUILD_ID`, qui change à chaque construction),
+  et chaque chronique a été relue chez Hub'Eau depuis le déploiement
+  pour y écrire son empreinte (la plus ancienne collecte servie date du
+  2026-12-02 à 23 h 40 UTC). Ce coût revient une fois par déploiement.
+- L'appel 3 ne paie plus le remplissage du référentiel : les fiches
+  gardées le 2026-12-02 restent fraîches trente jours.
 
 ## B3. Faire surveiller le pool
 

@@ -16,25 +16,8 @@ est, ne pas le redire ici.
 
 Ce que MAKAHO demande au service est dans `dev/messages/`, deux messages
 des 11 et 12 novembre, dont les constats ont été vérifiés dans le code
-le 2026-12-02. À traiter dans cet ordre, avant la présentation du
-service de la semaine du 7 décembre :
-
-1. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12) :
-   les chroniques ne sont plus relues quand les séries sont gardées
-   (0.11.0, `CHANGELOG.md`). Déploiement lancé par l'utilisateur dans
-   la nuit du 2 au 3 décembre : `/v1/health` doit annoncer 0.11.0 et un
-   `api_commit`. La première passe du pool signe les copies (elle
-   démarre cinq minutes après le service et s'étale sur trois heures).
-   Reste à rejouer la mesure de MAKAHO comme le 2026-12-02
-   (`dev/plans/2026-12-02_referential.md`, étape 5) : un petit script
-   lancé avec le Python de MAKAHO-next, qui charge la clé MAKAHO de son
-   `.env` par `dotenv_values` et `makaho.card_client.client_from_env`
-   (la clé n'est jamais lue ni affichée), puis appelle six fois
-   `client.trend(station_list("rrse"), "QA")` : sans, sans, avec, avec,
-   avec, sans `stations_meta`. Attendu autour d'une seconde, contre
-   2,3 s.
-2. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
-   11). Mineur.
+le 2026-12-02. Il en reste un, mineur : les plafonds d'une clé de
+priorité, que rien ne publie (point 2 du 11).
 
 Les fiches d'un même indicateur à un paramètre près (point 3 du 12)
 relèvent de card.
