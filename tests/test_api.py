@@ -49,6 +49,34 @@ def test_cards_facet_filters():
     assert all(c["statistic_en"] == "change" for c in delta["cards"])
 
 
+def test_le_catalogue_ne_relit_pas_les_fiches(monkeypatch):
+    """Une même demande au catalogue ne relit les fiches qu'une fois par
+    processus, et ne rend rien d'autre qu'une première lecture. Des
+    filtres différents restent des demandes différentes."""
+    import card
+    from card_api import main
+
+    lectures = []
+    vraie = card.list_cards
+
+    def comptee(**filtres):
+        lectures.append(filtres)
+        return vraie(**filtres)
+
+    monkeypatch.setattr(card, "list_cards", comptee)
+    main._catalogue.cache_clear()
+    try:
+        a = client.get("/v1/cards", params={"phenomenon": "low-flows"})
+        b = client.get("/v1/cards",
+                       params={"phenomenon": "low-flows", "limit": 3})
+        c = client.get("/v1/cards", params={"phenomenon": "high-flows"})
+    finally:
+        main._catalogue.cache_clear()
+    assert len(lectures) == 2
+    assert b.json()["cards"] == a.json()["cards"][:3]
+    assert c.json()["cards"] != a.json()["cards"]
+
+
 def test_card_detail_and_404():
     r = client.get("/v1/cards/VCN10")
     body = r.json()

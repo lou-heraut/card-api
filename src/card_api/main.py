@@ -16,6 +16,7 @@ par IP et journal d'usage anonymisé (usage.py).
 
 import contextlib
 import difflib
+import functools
 import hashlib
 import json
 import os
@@ -777,6 +778,24 @@ class CardsParams(_Params):
                        description="Nombre maximal de lignes rendues.")
 
 
+@functools.lru_cache(maxsize=64)
+def _catalogue(filtres: tuple) -> pd.DataFrame:
+    """`card.list_cards` pour ces filtres, gardé en mémoire.
+
+    card relit et analyse toutes les fiches YAML à chaque appel, même
+    filtré : 1,5 s par ouverture de /v1/cards en production, mesuré le
+    2026-12-03, dont l'essentiel dans l'analyse du YAML. Le corpus ne
+    bouge pas pendant la vie du processus, l'image installant une
+    révision de card et une seule (même raison que `pipeline._swhids`) :
+    un redéploiement redémarre le processus, et la mémoire repart vide.
+
+    Une entrée par jeu de filtres, bornée parce que le texte libre en
+    fabrique autant qu'on veut. Le catalogue entier pèse moins d'un Mo.
+    Le DataFrame rendu est partagé : ne jamais le modifier en place.
+    """
+    return card.list_cards(**dict(filtres))
+
+
 @app.get("/v1/cards", tags=["cards"],
          summary="Catalogue, filtrable par facette",
          dependencies=[Depends(usage.rate_light)])
@@ -788,7 +807,7 @@ def cards(p: Annotated[CardsParams, Query()]):
     sous forme de données. `function`, `variable` et `search` sont du
     texte libre. Tous les filtres se combinent.
     """
-    df = card.list_cards(**p.model_dump(exclude={"limit"}))
+    df = _catalogue(tuple(sorted(p.model_dump(exclude={"limit"}).items())))
     rows = clean(df.head(p.limit).to_dict(orient="records"))
     # L'identifiant d'une fiche est le NOM DE SON FICHIER, pas sa
     # variable. Les deux coïncident pour une minorité de fiches et

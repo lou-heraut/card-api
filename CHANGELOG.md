@@ -46,6 +46,15 @@ des deux endroits.
 
 ## Non publié
 
+### Modifié
+
+- **Le catalogue ne relit plus les fiches à chaque demande
+  (2026-12-03).** `/v1/cards` relisait et analysait les 226 fiches YAML à
+  chaque ouverture, même filtrée : 1,5 s en production. Chaque jeu de
+  filtres est désormais gardé en mémoire jusqu'au prochain redémarrage
+  du service. En local, de 2,5 s à 0,13 s dès la deuxième demande. Rien
+  ne change pour un client. Détail : `main._catalogue`.
+
 ## 1.0.0 (2026-12-03)
 
 ### Modifié
