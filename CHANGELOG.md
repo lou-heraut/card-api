@@ -30,10 +30,21 @@ numéro, un client n'a aucun moyen de désigner la rupture, ni de dire
 contre quelle forme du service il a écrit son code. Le reste du temps,
 laisser le numéro en place est le bon comportement, pas un oubli.
 
-**Quel chiffre ?** Depuis la 1.0.0 (2026-12-03), SemVer au sens strict.
-Un changement qui peut casser un client écrit contre la version
-précédente, ou le tromper sans qu'il le voie, passe au numéro majeur.
-Un ajout passe au mineur, une correction au correctif.
+**Quel chiffre ?** Depuis la 1.0.0 (2026-12-03), SemVer rapporté à
+l'API que le service déclare, c'est-à-dire ce que documentent `/docs`
+(le document OpenAPI) et le README. Ce que la documentation ne promet
+pas n'engage pas. Le numéro majeur doit rester rare.
+
+- **Majeur.** Retirer ou renommer une route, un paramètre ou un champ
+  documenté, ou en changer le sens. Pour que cela reste rare, la forme
+  nouvelle s'ajoute à côté de l'ancienne, l'ancienne est marquée
+  obsolète (`deprecated` dans l'OpenAPI), et les retraits attendent
+  ensemble une même version majeure.
+- **Mineur.** Un ajout (route, paramètre, champ, valeur acceptée), ou un
+  changement visible qui ne casse rien de ce qui était documenté.
+- **Correctif.** Une correction, y compris celle qui ramène le service à
+  ce que dit sa documentation, même si un client s'appuyait sur l'écart.
+  Par exemple, refuser en 422 une fiche inconnue, qui sortait en 404.
 
 `python scripts/set_version.py --etat` donne les faits (dernier tag,
 commits depuis, entrées non publiées) sans rien décider. La même commande
@@ -60,9 +71,10 @@ des deux endroits.
 ### Modifié
 
 - **Le contrat est déclaré stable (2026-12-03).** Rien ne change dans
-  les réponses, sauf le numéro. Désormais, un changement qui peut casser
-  un client passe au numéro majeur (doctrine en tête de ce fichier). Le
-  pourquoi : `dev/decisions.md`, "Exploitation, diffusion et versions".
+  les réponses, sauf le numéro. Désormais, une rupture de l'API
+  documentée passe au numéro majeur, qui reste rare (doctrine en tête de
+  ce fichier). Le pourquoi : `dev/decisions.md`, "Exploitation,
+  diffusion et versions".
 
 ### Documentation
 

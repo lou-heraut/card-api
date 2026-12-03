@@ -164,6 +164,9 @@ Doctrine complète en tête de `CHANGELOG.md`. Ce qu'il ne faut pas rater :
   champ, empreinte, quota) se publie le jour où il est livré. **Le
   proposer soi-même** : l'utilisateur l'a demandé explicitement le
   2026-08-05. `python scripts/set_version.py --etat` donne les faits.
+- **Le numéro majeur est rare** (depuis la 1.0.0) : seule une rupture de
+  ce que documentent `/docs` et le README y passe. Une correction qui
+  ramène le service à sa documentation est un correctif.
 - **Publier** : `python scripts/set_version.py 0.9.0` accorde
   `pyproject.toml`, `CITATION.cff` et `codemeta.json` ; jamais un numéro
   à la main (`tests/test_citation.py` refuse le désaccord). Puis section

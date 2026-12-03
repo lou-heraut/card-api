@@ -600,7 +600,12 @@ chantiers ; ils sont réunis ici le 2026-11-06.
   prévu ajoute sans rien retirer. Le service est présenté aux chercheurs
   la semaine du 7 décembre, et MAKAHO, son premier client, en sera sans
   doute le plus gros.
-  Depuis, SemVer au sens strict (en tête de `CHANGELOG.md`).
+  Depuis, SemVer rapporté à l'API documentée, avec un numéro majeur
+  rare (règle en tête de `CHANGELOG.md`). Demandé par l'utilisateur le
+  même jour : le service se construit encore, et le numéro ne doit pas
+  changer de tête chaque semaine. Une règle "au sens strict", qui faisait
+  passer au majeur tout ce qui peut gêner un client, aurait donné trois
+  versions majeures entre septembre et décembre (0.9.0, 0.9.1, 0.10.0).
 - **Pas de sauvegarde du volume** (écartée le 2026-07-22) : les clés sont
   réémissibles, les jobs éphémères, le journal petit.
 - **Citer passe par Software Heritage et HAL**, avec `CITATION.cff` et
