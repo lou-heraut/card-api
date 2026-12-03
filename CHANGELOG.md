@@ -81,7 +81,8 @@ des deux endroits.
 - **La 0.11.0 est mesurée en production (2026-12-03),** dans les
   conditions de MAKAHO : une tendance QA tout en cache sur les 228
   stations du RRSE passe de 2,3 s à 0,8 ou 0,9 s par clic, avec ou sans
-  le référentiel. Détail : `dev/plans/2026-09-19_cache-followup.md`, B2b.
+  le référentiel. Demandé par `dev/messages/2026-11-12_makaho.md`,
+  point 1. Détail : `dev/plans/2026-09-19_cache-followup.md`, B2b.
 
 ## 0.11.0 (2026-12-03)
 

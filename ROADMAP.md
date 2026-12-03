@@ -26,7 +26,10 @@ relèvent de card.
 
 Décidé le 2026-12-03 : le service est présenté en 1.0.0, son contrat
 déclaré stable (`dev/decisions.md`, "Exploitation, diffusion et
-versions"). Le déploiement de la 1.0.0 reste à faire (`make update`).
+versions"). Reste le déploiement (`make update`), qui emporte aussi le
+catalogue gardé en mémoire (`CHANGELOG.md`, "Non publié") : ensuite,
+`/v1/health` doit annoncer 1.0.0, et `/v1/cards` répondre en un dixième
+de seconde dès la deuxième demande, contre 1,5 s le 2026-12-03.
 
 À préparer avec l'utilisateur, à partir du 2026-12-03. Le public est
 fait de chercheurs, et le but est d'abord de leur faire comprendre ce
@@ -38,7 +41,8 @@ dont l'utilisateur devra les aider à se servir. Reste à choisir quoi
 dire et quoi montrer du fonctionnement du service. Matière déjà là :
 les schémas du cache (`dev/plans/2026-12-02_referential.md`, fin), le
 README (portes d'entrée, provenance d'un résultat), `/docs`, l'exemple R
-(`examples/`), et MAKAHO comme client réel.
+(`examples/`), MAKAHO comme client réel, et sa mesure avant et après
+la 0.11.0 (`dev/plans/2026-09-19_cache-followup.md`, B2b).
 
 ## Un suivi commun aux services de la VM, plus tard
 
