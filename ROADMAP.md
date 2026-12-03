@@ -16,13 +16,16 @@ est, ne pas le redire ici.
 
 Ce que MAKAHO demande au service est dans `dev/messages/`, deux messages
 des 11 et 12 novembre, dont les constats ont été vérifiés dans le code
-le 2026-12-02. Il en reste un, mineur : les plafonds d'une clé de
-priorité, que rien ne publie (point 2 du 11).
+le 2026-12-02. Il en reste un, mineur, pour après la présentation : les
+plafonds d'une clé de priorité, que rien ne publie (point 2 du 11).
 
 Les fiches d'un même indicateur à un paramètre près (point 3 du 12)
 relèvent de card.
 
 ## La présentation de la semaine du 7 décembre
+
+Décidé le 2026-12-03 : le service est présenté tel qu'il est déployé ce
+jour-là, en 0.11.0, sans rien de neuf d'ici là.
 
 À préparer avec l'utilisateur, à partir du 2026-12-03. Le public est
 fait de chercheurs, et le but est d'abord de leur faire comprendre ce
@@ -118,3 +121,8 @@ version, plutôt que retirer des copies. À faire plus tard.
 La phase 4 de la revue FAIR (`dev/plans/2026-07-24_fair.md`) : unités
 UCUM, JSON-LD et SKOS, catalogue DCAT pour les moissonneurs. Sur décision,
 si un besoin d'interopérabilité se présente.
+
+Les trois questions que le référentiel a laissées ouvertes
+(`dev/plans/2026-12-02_referential.md`, fin) : `/v1/stations` rend une
+fiche de 7 champs quand `stations_meta` en rend 39, les codes Sandre
+relayés sans libellé, une écriture au registre par fiche servie.

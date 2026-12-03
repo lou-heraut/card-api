@@ -90,6 +90,8 @@ src/card_api/
                est gardé ; le nom ne sort jamais de keys.json.
   stats.py     `make stats` : calcul et découverte ne s'additionnent jamais,
                toutes les lignes restent affichées, zéro compris.
+  serialize.py les DataFrames en JSON (NaN en null, dates AAAA-MM-JJ),
+               le même pour les deux portes.
 tests/         hors ligne (Hub'Eau simulé) + live. Garde-fous à connaître :
                `test_les_deux_portes_rendent_le_meme_contrat` compare les
                enveloppes ; aucun job ne doit survivre à son test (conftest) ;
