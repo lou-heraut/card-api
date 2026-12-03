@@ -24,9 +24,10 @@ ne jamais recopier d'un fichier à l'autre, renvoyer.
   suites de son audit et ce qu'il ne faut pas faire,
   `2026-12-02_referential.md` le référentiel et les familles. C'est là
   qu'on regarde avant de toucher au cache.
-- `dev/messages/` : les demandes reçues des autres projets (MAKAHO),
-  datées, figées une fois reçues. Leurs suites partent dans
-  `ROADMAP.md`, ou dans `dev/decisions.md` quand elles sont écartées.
+- `dev/messages/` : les demandes reçues des autres projets (MAKAHO,
+  safran-fairy), datées, figées une fois reçues. Leurs suites partent
+  dans `ROADMAP.md`, ou dans `dev/decisions.md` quand elles sont
+  écartées.
 - `dev/audits/` : états des lieux datés, figés une fois écrits ; leurs
   suites partent dans `ROADMAP.md`.
 - Principes documentaires communs aux quatre dépôts de l'écosystème :
@@ -166,7 +167,8 @@ Doctrine complète en tête de `CHANGELOG.md`. Ce qu'il ne faut pas rater :
   à la main (`tests/test_citation.py` refuse le désaccord). Puis section
   de CHANGELOG, commit, `git tag -a vX.Y.Z`, `git push --tags`.
 - **SWHID** : `swh:1:rev:<commit>` est calculable sans appel d'API, et
-  résout puisque le dépôt est archivé.
+  résout puisque chaque push demande l'archivage (webhook Software
+  Heritage sur les trois dépôts, `dev/decisions.md`).
 
 ## État
 

@@ -5,7 +5,7 @@
 > ouvre un plan daté dans `dev/plans/`, vers lequel ce fichier renvoie
 > tant qu'il est en cours.
 
-# Feuille de route de card-api (mise à jour 2026-12-02)
+# Feuille de route de card-api (mise à jour 2026-12-03)
 
 ## Vers MAKAHO
 
@@ -21,23 +21,64 @@ service de la semaine du 7 décembre :
 
 1. Le plancher de 2,3 s d'une tendance tout en cache (point 1 du 12) :
    les chroniques ne sont plus relues quand les séries sont gardées
-   (0.11.0, `CHANGELOG.md`). Reste à déployer, à laisser la première
-   passe du pool signer les copies (elle démarre cinq minutes après le
-   service et s'étale sur trois heures), puis à rejouer la mesure de
-   MAKAHO comme le 2026-12-02 (`dev/plans/2026-12-02_referential.md`,
-   étape 5). Attendu autour d'une seconde.
+   (0.11.0, `CHANGELOG.md`). Déploiement lancé par l'utilisateur dans
+   la nuit du 2 au 3 décembre : `/v1/health` doit annoncer 0.11.0 et un
+   `api_commit`. La première passe du pool signe les copies (elle
+   démarre cinq minutes après le service et s'étale sur trois heures).
+   Reste à rejouer la mesure de MAKAHO comme le 2026-12-02
+   (`dev/plans/2026-12-02_referential.md`, étape 5) : un petit script
+   lancé avec le Python de MAKAHO-next, qui charge la clé MAKAHO de son
+   `.env` par `dotenv_values` et `makaho.card_client.client_from_env`
+   (la clé n'est jamais lue ni affichée), puis appelle six fois
+   `client.trend(station_list("rrse"), "QA")` : sans, sans, avec, avec,
+   avec, sans `stations_meta`. Attendu autour d'une seconde, contre
+   2,3 s.
 2. Les plafonds d'une clé de priorité, que rien ne publie (point 2 du
    11). Mineur.
 
 Les fiches d'un même indicateur à un paramètre près (point 3 du 12)
 relèvent de card.
 
-## Une surveillance, plus tard et hors de card-api
+## La présentation de la semaine du 7 décembre
 
-La sonde (`scripts/veille_sante.py`) lit `/v1/health`, échéance du pool
-comprise, mais rien ne la lance. Remis à plus tard le 2026-11-09 :
-l'utilisateur envisage une surveillance commune à ses services, à part
-(un outil du genre Uptime Kuma), qui lirait `/v1/health`.
+À préparer avec l'utilisateur, à partir du 2026-12-03. Le public est
+fait de chercheurs, et le but est d'abord de leur faire comprendre ce
+qu'est une API, et une API REST en particulier : en quoi cela les
+concerne, où cela les aide, et ce qui relève de leur responsabilité de
+comprendre ou de demander de l'aide. Hub'Eau sert d'exemple d'API
+puissante et large mais aride, card-api d'API qui leur est destinée,
+dont l'utilisateur devra les aider à se servir. Reste à choisir quoi
+dire et quoi montrer du fonctionnement du service. Matière déjà là :
+les schémas du cache (`dev/plans/2026-12-02_referential.md`, fin), le
+README (portes d'entrée, provenance d'un résultat), `/docs`, l'exemple R
+(`examples/`), et MAKAHO comme client réel.
+
+## Un suivi commun aux services de la VM, plus tard
+
+Retenu pour plus tard par l'utilisateur le 2026-12-03 : unifier avec
+safran-fairy, qui partage la VM, la surveillance et le comptage d'usage.
+Le plan est dans safran-fairy
+(`../../get-data_project/safran-fairy/dev/plans/2026-12-03_vm-tracking.md`),
+ce qu'il relève dans card-api dans `dev/messages/2026-12-03_safran-fairy.md`.
+
+- **La surveillance.** La sonde (`scripts/veille_sante.py`) lit
+  `/v1/health`, échéance du pool comprise, mais rien ne la lance.
+  Remise à plus tard le 2026-11-09 : l'utilisateur envisage une
+  surveillance commune à ses services, à part. Le plan propose d'en
+  faire une sonde commune hors de la VM, dont `anomalie` serait le
+  contrôle de card-api (point 3 du message).
+- **Le comptage d'usage selon COUNTER**, la règle de DataCite et de
+  Recherche Data Gouv (point 1). Le journal ne garde pas le logiciel
+  client, ne fusionne pas deux appels rapprochés et n'écarte aucun
+  robot : ses chiffres ne se comparent pas aux leurs. La liste de robots
+  COUNTER brute classe python, curl et wget en robots, donc les scripts
+  des chercheurs : elle ne s'emploie qu'expurgée. Trois pistes dans le
+  message, à trancher alors : garder la classe du client dans le
+  journal, compter depuis un journal Apache commun (`GlobalLog`, sans
+  toucher au vhost, point 2), ou les deux.
+- Deux questions du plan touchent aussi card-api : la durée de
+  conservation des journaux, et le compte d'utilisateurs distincts sur
+  un mois, que COUNTER ne prévoit pas et que `make stats` affiche.
 
 ## Le projet d'agrégation, à écrire avant d'y toucher
 

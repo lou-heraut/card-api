@@ -196,7 +196,10 @@ toutes deux dans sa clé. Le raisonnement complet est dans
 
 Mesuré en local sur les mêmes 51 stations : de 0,71 s à 0,30 s. Le
 temps de lecture des chroniques a disparu, et choisir les stations sûres
-coûte 0,02 s. La tendance devient le plus gros terme, la moitié du reste.
+coûte 0,02 s. La tendance devient le plus gros terme, la moitié du reste,
+et d'après le profil la moitié de la tendance passe dans `_complete_grid`
+de stase (à confirmer). S'il faut un jour descendre encore, la piste est
+là, par un message à stase.
 La mesure de production reste à faire après le déploiement (`ROADMAP.md`).
 
 ## B3. Faire surveiller le pool
