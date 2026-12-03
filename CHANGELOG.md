@@ -108,7 +108,8 @@ des deux endroits.
   pour un client : mêmes réponses, mêmes empreintes. Au premier passage
   après le déploiement, le pool relit une fois chez Hub'Eau chaque
   chronique écrite sans empreinte. Détail :
-  `dev/plans/2026-09-19_cache-followup.md`, B2b.
+  `dev/plans/2026-09-19_cache-followup.md`, B2b. Demandé par MAKAHO :
+  `dev/messages/2026-11-12_makaho.md`, point 1.
 
 ## 0.10.0 (2026-12-02)
 
@@ -130,7 +131,9 @@ des deux endroits.
   référentiel relaie »). `/v1/health` gagne `data.referential_mb`. Ce
   qu'un client voit change : à publier avec la prochaine version.
   Détail : `dev/plans/2026-12-02_referential.md`, et pour la règle,
-  `dev/decisions.md`.
+  `dev/decisions.md`. Demandé par MAKAHO :
+  `dev/messages/2026-11-11_makaho.md`, points 1 et 8, et
+  `dev/messages/2026-11-12_makaho.md`, point 2.
 - **Une fiche inconnue est refusée d'emblée, en 422 (2026-12-02).** Elle
   n'était découverte qu'après la lecture des chroniques, et rendue en
   404, comme si aucune station n'avait de série. Le refus nomme les
