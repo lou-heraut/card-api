@@ -85,6 +85,11 @@ de données et de flux temporisés, au service de processus comme celui de
 card-api. Le cache et le pool par familles (`dev/decisions.md`) en
 préparent la frontière.
 
+Exploré depuis le 2026-12-04 dans un dossier à part, `../card-api-lab/`,
+en tâche de fond et sans toucher au service (FYRE Hydro, SIM2 agrégé sur
+les bassins Explore2). Son `ROADMAP.md` dit où il en est et ce qu'il
+attend de l'utilisateur.
+
 ## Rendre le catalogue lisible, pas seulement exact
 
 Objectif de fond, formulé par l'utilisateur le 2026-07-20 : faire de la
