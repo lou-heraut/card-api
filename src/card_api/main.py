@@ -41,7 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import card
 
-from . import cache, hubeau, jobs, pipeline, pool, usage
+from . import cache, hubeau, jobs, pipeline, pool, sources, usage
 # Réexportés : l'identité du calcul vit dans pipeline.py, mais elle
 # reste lisible ici, où l'on écrit les réponses. `LTP_SEED` et
 # `_fetched_at` ne servent plus à main lui-même, ils restent exposés
@@ -164,9 +164,13 @@ _D_STATIONS = ("Codes de stations Hub'Eau, séparés par des virgules. "
                "plus. Exemple : `F700000103`, la Seine à Paris "
                "(Austerlitz).")
 _D_CARDS = ("Identifiants de fiches, séparés par des virgules (colonne "
-            "`id` de /v1/cards). Fiches à entrée Q uniquement, puisque "
-            "les données sont hydrométriques. Exemple : `QA,VCN10`, le "
-            "module annuel et l'étiage.")
+            "`id` de /v1/cards). Les entrées de chaque fiche doivent être "
+            "fournies par la source : des débits `Q` pour Hub'Eau, les "
+            "variables des autres sources dans /v1/sources. Exemple : "
+            "`QA,VCN10`, le module annuel et l'étiage.")
+_D_SOURCE = ("Le jeu de données sur lequel calculer. Par défaut `hubeau`, "
+             "les débits observés. Les autres sources, leurs variables, "
+             "leur période et leur licence sont décrites par /v1/sources.")
 _D_START = ("Début de la période, AAAA-MM-JJ. Par défaut **1968-01-01**, "
             "et non le début de la chronique : c'est la borne d'analyse "
             "du projet (validations MAKAHO) et le point à partir duquel "
@@ -945,6 +949,17 @@ class StationsParams(_Params):
                       description="Nombre maximal de stations rendues.")
 
 
+@app.get("/v1/sources", tags=["service"],
+         summary="Les jeux de données sur lesquels calculer")
+def sources_list():
+    """Les sources que `source=` accepte : leurs variables (les entrées de
+    fiches qu'elles fournissent), leur sorte (vivante, figée, à fin
+    révisée), leur période et leur licence. Hub'Eau d'abord, la source par
+    défaut, puis celles du magasin."""
+    return {**versions(),
+            "sources": [s.describe() for s in sources.available().values()]}
+
+
 @app.get("/v1/stations", tags=["stations"],
          summary="Chercher une station par son nom",
          dependencies=[Depends(usage.rate_light)])
@@ -999,14 +1014,30 @@ def _check_cards_known(cd):
              "identifiants valides sont la colonne `id` de /v1/cards")
 
 
-def _check_cards_q(cd):
+def _source(name):
+    """La source demandée, ou un 422 qui nomme celles qui existent."""
+    try:
+        return sources.get(name)
+    except sources.SourceInconnue as e:
+        raise HTTPException(422, e.args[0]) from None
+
+
+def _check_cards_inputs(cd, src):
+    """Une fiche n'est acceptée que si la source fournit TOUTES ses
+    entrées. Pour Hub'Eau, qui ne fournit que `Q`, c'est l'ancienne règle
+    « fiches à entrée Q uniquement », à l'identique : l'auto-mapping de
+    colonnes de card masquerait sinon l'erreur."""
     meta_map = _card_meta_map()
     for c in cd:
         m = meta_map.get(c)
-        if m is not None and m["input_vars"] != "Q":
+        if m is None:
+            continue
+        entrees = [v.strip() for v in m["input_vars"].split(",")]
+        if not set(entrees) <= set(src.variables):
             raise HTTPException(
-                422, f"la fiche {c} requiert {m['input_vars']} : ce service "
-                     "ne fournit que des débits journaliers (Q, Hub'Eau)")
+                422, f"la fiche {c} requiert {m['input_vars']} : la source "
+                     f"{src.name} ne fournit que "
+                     f"{', '.join(src.variables)} (/v1/sources)")
 
 
 def _check_cards_series(cd):
@@ -1019,7 +1050,7 @@ def _check_cards_series(cd):
                      "la tendance ne s'applique qu'aux fiches 'series'")
 
 
-def _parse_lists(stations, cards, prio=None):
+def _parse_lists(stations, cards, prio=None, source=None):
     st, cd = _split(stations), _split(cards)
     if not st or not cd:
         raise HTTPException(422, "stations et cards sont requis")
@@ -1042,7 +1073,7 @@ def _parse_lists(stations, cards, prio=None):
                  f"ou de {jobs.SYNC_CARDS} fiches, la demande devient "
                  f"un job){hint}")
     _check_cards_known(cd)
-    _check_cards_q(cd)
+    _check_cards_inputs(cd, _source(source))
     return st, cd
 
 
@@ -1070,7 +1101,7 @@ def _job_response(envelope: dict) -> JSONResponse:
         content=envelope)
 
 
-def _tient_en_direct(st, cd, max_age) -> bool:
+def _tient_en_direct(st, cd, max_age, source=None) -> bool:
     """La demande peut-elle être servie sans passer par la file ?
 
     Ce n'est pas le nombre de stations qui décide, c'est le nombre de
@@ -1100,7 +1131,8 @@ def _tient_en_direct(st, cd, max_age) -> bool:
             or len(st) > jobs.SYNC_STATIONS_CACHED
             or len(st) * len(cd) > jobs.SYNC_SERIES):
         return False
-    a_telecharger = sum(1 for s in st if not cache.is_fresh(s, max_age))
+    src = sources.get(source)
+    a_telecharger = sum(1 for s in st if not src.is_fresh(s, max_age))
     return a_telecharger <= jobs.SYNC_STATIONS
 
 
@@ -1113,7 +1145,7 @@ def _maybe_job(request, params, prio=None):
     lesquelles la réponse immédiate aurait porté."""
     st, cd = params["stations"], params["cards"]
     endpoint = params["endpoint"]
-    if _tient_en_direct(st, cd, params.get("max_age")):
+    if _tient_en_direct(st, cd, params.get("max_age"), params.get("source")):
         return None
     job_params = {k: v for k, v in params.items() if v is not None}
     try:
@@ -1523,6 +1555,7 @@ class ExtractParams(_Params):
     """Les paramètres de l'extraction, déclarés UNE fois. Partagés par
     `/v1/extract` et `/v1/extract.csv` (cf. TrendParams)."""
 
+    source: str = Field("hubeau", description=_D_SOURCE)
     stations: str = Field(json_schema_extra=_X_STATIONS,
                           description=_D_STATIONS)
     cards: str = Field(json_schema_extra=_X_CARDS, description=_D_CARDS)
@@ -1545,10 +1578,11 @@ def _params_partages(request, p, endpoint):
     une autre fenêtre sans que rien ne le dise.
     """
     prio = usage.priority_of(request)
-    st, cd = _parse_lists(p.stations, p.cards, prio)
+    st, cd = _parse_lists(p.stations, p.cards, prio, p.source)
     if endpoint == "trend":
         _check_cards_series(cd)
-    brut = {"endpoint": endpoint, "stations": st, "cards": cd,
+    brut = {"endpoint": endpoint, "source": p.source,
+            "stations": st, "cards": cd,
             "start": p.start, "end": p.end, "sampling": p.sampling,
             "max_age": p.max_age,
             "stations_meta": p.stations_meta or None, "orient": p.orient}
@@ -1660,6 +1694,7 @@ class TrendParams(_Params):
     le contrat, descriptions et exemples compris.
     """
 
+    source: str = Field("hubeau", description=_D_SOURCE)
     stations: str = Field(json_schema_extra=_X_STATIONS,
                           description=_D_STATIONS)
     cards: str = Field(json_schema_extra=_X_CARDS, description=_D_CARDS)
@@ -1887,6 +1922,7 @@ class JobRequest(BaseModel):
 
     endpoint: _Endpoint = Field(
         description="Traitement à exécuter sur la demande.")
+    source: str = Field("hubeau", description=_D_SOURCE)
     stations: str | list[str] = Field(description=_D_STATIONS)
     cards: str | list[str] = Field(description=_D_CARDS)
     start: str | None = Field(None, description=_D_START)

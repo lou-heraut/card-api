@@ -49,7 +49,7 @@ import pandas as pd
 import card
 from importlib.metadata import version as _pkg_version
 
-from . import cache, hubeau, usage
+from . import cache, hubeau, sources, usage
 from .serialize import serialize
 
 # La provenance de card ET du moteur vient de card, qui répond de
@@ -66,7 +66,8 @@ except AttributeError as e:                             # card < 0.4.0
         "Reconstruire l'image avec un CARD_REF plus récent."
     ) from e
 
-SOURCE = "Hub'Eau hydrométrie (eaufrance, Licence Ouverte), QmnJ en m³/s"
+# La phrase de Hub'Eau, gardée sous ce nom : la source par défaut.
+SOURCE = sources.HUBEAU.title
 
 _SAMPLING_RE = re.compile(r"^(preferred|\d{2}-\d{2})$")
 
@@ -292,16 +293,14 @@ def versions():
     return v
 
 
-def rights():
-    """Droits sur un résultat : il combine des données ouvertes (Hub'Eau)
-    et des définitions GPL (fiches CARD). Les énoncer, c'est le rendre
-    réutilisable sans zone grise (FAIR, le R de Reusable)."""
+def rights(source=None):
+    """Droits sur un résultat : il combine des données (celles de la
+    source, Hub'Eau par défaut) et des définitions GPL (fiches CARD). Les
+    énoncer, c'est le rendre réutilisable sans zone grise (FAIR, le R de
+    Reusable). La licence des données est celle que la source déclare :
+    elle n'est plus la même partout (FYRE Hydro est sous CC BY-SA 4.0)."""
     return {
-        "data": {
-            "source": "Hub'Eau (eaufrance)",
-            "license": "Licence Ouverte / Etalab 2.0",
-            "url": "https://hubeau.eaufrance.fr/",
-        },
+        "data": dict((source or sources.HUBEAU).data_rights),
         "definitions": {
             "source": "fiches CARD",
             "license": "GPL-3.0-or-later",
@@ -419,6 +418,20 @@ def normalise(params: dict) -> dict:
     le job qu'elle engendre portent la même fenêtre.
     """
     p = dict(params)
+    try:
+        src = sources.get(p.get("source"))
+    except sources.SourceInconnue as e:
+        raise ParametresInvalides(e.args[0]) from None
+    p["source"] = src.name
+    if src.members:
+        raise ParametresInvalides(
+            f"la source {src.name} est un ensemble ({len(src.members)} "
+            "membres) : pas encore servie, stase ne réunit pas encore "
+            "plusieurs colonnes d'identifiant à l'extraction")
+    if p.get("stations_meta") and not src.live:
+        raise ParametresInvalides(
+            f"stations_meta décrit les stations Hub'Eau : pas encore "
+            f"disponible pour la source {src.name}")
     p["start"] = p.get("start") or START_DEFAUT
     p.setdefault("end", None)
     p.setdefault("sampling", None)
@@ -466,7 +479,7 @@ class RienACalculer(ValueError):
 
 
 def chroniques(stations, start, end, progress=None, max_age=None,
-               sures=None):
+               sures=None, source=None):
     """Les chroniques utilisables, et le compte rendu de ce qui a sauté.
 
     Rend (data, empreintes, retenues, omises). `sures` vient de
@@ -496,6 +509,7 @@ def chroniques(stations, start, end, progress=None, max_age=None,
     panne, ce qu'aucun lecteur ne remarquerait.
     """
     sures = sures or {}
+    src = sources.get(source)
     frames, empreintes, retenues, omises = [], {}, [], []
     total = len(stations)
     for i, s in enumerate(stations):
@@ -505,20 +519,26 @@ def chroniques(stations, start, end, progress=None, max_age=None,
             # Lue comme on la lirait, sans ses données : la lecture est
             # notée, l'empreinte vient du pied du fichier. La période n'a
             # pas à être vérifiée, la série gardée en répond (cf.
-            # `_deja_servies`).
-            cache.mark_read(s)
+            # `_deja_servies`). Une source du magasin n'a pas de copie
+            # dans le cache des chroniques, donc rien à marquer.
+            if src.live:
+                cache.mark_read(s)
             empreintes[s] = sures[s]
             retenues.append(s)
             continue
         try:
-            df = hubeau.fetch_chronicle(s, max_age=max_age)
-        except hubeau.StationInconnue as e:
+            df = src.read(s, max_age)
+        except (hubeau.StationInconnue, sources.PasDeSerie) as e:
             omises.append(_omission(s, "no_series", e))
             continue
         except hubeau.SiteAmbigu as e:
             omises.append(_omission(s, "ambiguous_site", e))
             continue
-        empreintes[s] = hubeau.fingerprint(df)
+        # Pour le magasin, l'empreinte est celle que son producteur a
+        # écrite : la même que `_deja_servies` lit, comme le pied d'une
+        # chronique Hub'Eau vaut l'empreinte recalculée.
+        empreintes[s] = (hubeau.fingerprint(df) if src.live
+                         else src.stored_fingerprint(s))
         # La période ne SERT PAS à découper ici : elle est un paramètre du
         # moteur, qui l'applique dans son ordre (grille, max_na_years,
         # coupe, fenêtre adaptative). Découper en amont privait
@@ -575,10 +595,11 @@ def _deja_servies(params: dict) -> dict:
     """
     if BUILD_ID is None or not SERIES_CACHE:
         return {}
+    src = sources.get(params.get("source"))
     sures = {}
     for s in params["stations"]:
-        empreinte = hubeau.stored_fingerprint(s)
-        if empreinte is None or not cache.is_fresh(s, params.get("max_age")):
+        empreinte = src.stored_fingerprint(s)
+        if empreinte is None or not src.is_fresh(s, params.get("max_age")):
             continue
         if all(cache.series_path(cle_serie(
                 s, empreinte, f, params["start"], params["end"],
@@ -746,20 +767,22 @@ def chronicles_export(params: dict) -> dict:
     l'état de la SOURCE, pas la tranche servie.
     """
     st = params["stations"]
+    src = sources.get(params.get("source"))
     data, empreintes, retenues, omises = chroniques(
-        st, params["start"], params["end"], max_age=params.get("max_age"))
+        st, params["start"], params["end"], max_age=params.get("max_age"),
+        source=src.name)
     fenetre = data[data["date"].between(
         params["start"] or data["date"].min(),
         params["end"] or data["date"].max())].reset_index(drop=True)
     return {
         **versions(),
-        "rights": rights(),
+        "rights": rights(src),
         "stations": retenues,
         "stations_requested": list(st),
         "stations_omitted": omises,
         "period": {"start": params["start"], "end": params["end"]},
-        "source": SOURCE,
-        "data_fetched_at": fetched_at(retenues),
+        "source": src.title,
+        "data_fetched_at": src.fetched_at(retenues) or fetched_at(retenues),
         "data_fingerprint": hubeau.combine_fingerprints(empreintes),
         "orient": params["orient"],
         "data": serialize(fenetre, params["orient"]),
@@ -793,9 +816,10 @@ def compute(params: dict, progress=None, verrou=None) -> dict:
 
 def _compute(params: dict, progress, verrou, sures: dict) -> dict:
     st, cd = params["stations"], params["cards"]
+    src = sources.get(params.get("source"))
     data, empreintes, retenues, omises = chroniques(
         st, params["start"], params["end"], progress,
-        max_age=params.get("max_age"), sures=sures)
+        max_age=params.get("max_age"), sures=sures, source=src.name)
 
     total = len(st)
     if progress:
@@ -816,7 +840,7 @@ def _compute(params: dict, progress, verrou, sures: dict) -> dict:
     orient = params["orient"]
     out = {
         **versions(),
-        "rights": rights(),
+        "rights": rights(src),
         # `stations` décrit les DONNÉES, pas la demande : ce sont les
         # stations que `data` contient réellement. Recopier la demande
         # annoncerait vingt stations pour dix-neuf séries, et toute
@@ -827,8 +851,8 @@ def _compute(params: dict, progress, verrou, sures: dict) -> dict:
         "cards": list(cd),
         "period": {"start": params["start"], "end": params["end"]},
         "sampling": params.get("sampling"),
-        "source": SOURCE,
-        "data_fetched_at": fetched_at(retenues),
+        "source": src.title,
+        "data_fetched_at": src.fetched_at(retenues) or fetched_at(retenues),
         "data_fingerprint": hubeau.combine_fingerprints(empreintes),
         "orient": orient,
         "meta": serialize(meta),
